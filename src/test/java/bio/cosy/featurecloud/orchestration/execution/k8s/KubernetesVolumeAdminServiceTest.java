@@ -64,6 +64,31 @@ class KubernetesVolumeAdminServiceTest {
     }
 
     @Test
+    void inputsUploadedBeforeTheStartAreRemovedByTheWorkflowCleanup() throws Exception {
+        // N5 in FedLearnNet/Orchestration-API#30: an input volume created by
+        // the upload had no workflow label, so the workflow cleanup missed it
+        // and the patient data stayed. VolumeServiceImpl now creates it
+        // with ensureVolume before the upload, as upstream 8573578 does on Docker.
+        var volumes = new KubernetesVolumeService();
+        volumes.client = client;
+        volumes.configuredNamespace = Optional.of(NS);
+        volumes.volumeSize = "1Gi";
+        volumes.storageClassName = Optional.empty();
+        volumes.imagePullSecret = Optional.empty();
+        volumes.transferTimeout = java.time.Duration.ofSeconds(30);
+        volumes.ensureVolume(1L, bio.cosy.featurecloud.orchestration.docker.DockerVolumeType.INPUT, VOLUME);
+        uploadIgnoringTheCopy();
+
+        var execution = new KubernetesExecutionService();
+        execution.client = client;
+        execution.configuredNamespace = Optional.of(NS);
+        execution.cleanupWorkflow(1L);
+
+        assertNull(client.persistentVolumeClaims().inNamespace(NS).withName(K8sNames.pvcName(VOLUME)).get(),
+                "the uploaded data must go with the workflow");
+    }
+
+    @Test
     void uploadKeepsAnExistingVolume() throws Exception {
         service.createVolume(VOLUME);
         String uid = client.persistentVolumeClaims().inNamespace(NS)

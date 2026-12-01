@@ -90,11 +90,18 @@ public class KubernetesVolumeAdminService implements VolumeAdminService {
     @ConfigProperty(name = "orch.kubernetes.image-pull-secret")
     Optional<String> imagePullSecret;
 
-    /** How long a file transfer may take: waiting for its Pod, then the copy itself. */
-    @ConfigProperty(name = "orch.kubernetes.transfer-timeout", defaultValue = "PT30M")
+    /**
+     * How long a request waits for a helper Pod or copy Job. Below
+     * local-learning-api's 300-second limit even for a start that waits twice
+     * (a volume being deleted, then a copy); a stuck image fails at once.
+     */
+    @ConfigProperty(name = "orch.kubernetes.transfer-timeout", defaultValue = "PT2M")
     java.time.Duration transferTimeout;
 
     private static final String MOUNT_PATH = "/data";
+
+    // Safety net only: the transfer Pod is deleted as soon as its transfer ends.
+    private static final java.time.Duration TRANSFER_POD_LIFETIME = java.time.Duration.ofHours(1);
 
     private String namespace() {
         return configuredNamespace.orElseGet(() -> client.getNamespace() != null ? client.getNamespace() : "default");
@@ -259,12 +266,17 @@ public class KubernetesVolumeAdminService implements VolumeAdminService {
                 .endMetadata()
                 .withNewSpec()
                     .withRestartPolicy("Never")
+                    // A copy helper needs no API token for the namespace's
+                    // service account, no environment variables naming its Services.
+                    .withAutomountServiceAccountToken(false)
+                    .withEnableServiceLinks(false)
                     .addNewContainer()
                         .withName("filetransfer")
                         .withImage("alpine:latest")
                         // Outlives the transfer (deleted right after it): a large
                         // upload over exec + tar must not be cut off by the Pod.
-                        .withCommand("sleep", String.valueOf(transferTimeout.toSeconds() + 60))
+                        // Not tied to transfer-timeout, which only bounds the wait for it.
+                        .withCommand("sleep", String.valueOf(TRANSFER_POD_LIFETIME.toSeconds()))
                         .addNewVolumeMount()
                             .withName("data")
                             .withMountPath(MOUNT_PATH)
@@ -285,10 +297,7 @@ public class KubernetesVolumeAdminService implements VolumeAdminService {
         Pod pod = podBuilder.build();
         client.pods().inNamespace(namespace()).resource(pod).create();
         try {
-            client.pods().inNamespace(namespace()).withName(podName)
-                    .waitUntilCondition(p -> p != null && p.getStatus() != null
-                                    && "Running".equals(p.getStatus().getPhase()),
-                            transferTimeout.toSeconds(), TimeUnit.SECONDS);
+            K8sWait.podRunning(client, namespace(), podName, transferTimeout);
             action.accept(podName);
         } catch (Exception e) {
             throw new InternalServerErrorException("File transfer against volume " + volumeName + " failed: " + e.getMessage(), e);
@@ -313,6 +322,10 @@ public class KubernetesVolumeAdminService implements VolumeAdminService {
                     .withNewTemplate()
                         .withNewSpec()
                             .withRestartPolicy("Never")
+                            // A copy helper needs no API token for the namespace's
+                            // service account, no environment variables naming its Services.
+                            .withAutomountServiceAccountToken(false)
+                            .withEnableServiceLinks(false)
                             .addNewContainer()
                                 .withName("copy")
                                 .withImage("alpine:latest")
@@ -356,13 +369,7 @@ public class KubernetesVolumeAdminService implements VolumeAdminService {
         Job job = jobBuilder.build();
         client.batch().v1().jobs().inNamespace(namespace()).resource(job).create();
         try {
-            Job finished = client.batch().v1().jobs().inNamespace(namespace()).withName(jobName)
-                    .waitUntilCondition(j -> j != null && j.getStatus() != null
-                                    && ((j.getStatus().getSucceeded() != null && j.getStatus().getSucceeded() > 0)
-                                        || (j.getStatus().getFailed() != null && j.getStatus().getFailed() > 0)),
-                            transferTimeout.toSeconds(), TimeUnit.SECONDS);
-            boolean succeeded = finished != null && finished.getStatus() != null
-                    && finished.getStatus().getSucceeded() != null && finished.getStatus().getSucceeded() > 0;
+            boolean succeeded = K8sWait.jobFinished(client, namespace(), jobName, transferTimeout);
             if (!succeeded) {
                 Log.errorf("[k8s] Input->output copy Job %s did not succeed", jobName);
                 throw new RuntimeException("Error moving files from input to output volume");

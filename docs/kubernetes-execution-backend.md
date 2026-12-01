@@ -85,7 +85,14 @@ operation that takes a name from a caller checks them (`K8sLabels.isOwned`),
 as `LabelsHelper.isOwned` does on Docker. A Job or volume orch-api didn't
 create, such as a database's PVC in the same namespace, reads as not found;
 creating or removing one with that name is refused (403). Listing and bulk
-deletes select on the same labels.
+deletes select on the same labels. The same holds for NetworkPolicies: a
+cleanup by name leaves a policy orch-api doesn't own, such as a namespace's
+default-deny, in place.
+
+Run Pods (tools and the helpers for transfers and copies) get no service
+account token (`automountServiceAccountToken: false`) and no environment
+variables for the namespace's Services (`enableServiceLinks: false`).
+Tools are third-party code and need neither.
 
 ### Cleanup
 
@@ -96,6 +103,12 @@ always suspended (which stops its Pod), and then, as asked, the NetworkPolicy,
 the Job (background deletion, so its Pod and Service go too) and the PVCs it
 mounted are deleted. `cleanupWorkflow` also deletes PVCs labelled with the
 workflow that no Job mounts any more, e.g. from a run that failed to start.
+
+Inputs are uploaded before the run starts, so the upload creates the input
+volume itself, with the workflow labels (`VolumeExecutionService.ensureVolume`,
+as upstream 8573578 does on Docker); otherwise `cleanupWorkflow` would miss it
+and the uploaded data would stay. Volumes that were left behind before this
+carry no workflow label and must be removed once by hand.
 
 ## Configuration
 
@@ -111,7 +124,7 @@ Besides `orch.execution-backend=kubernetes`:
 | `orch.kubernetes.storage-class`, `orch.kubernetes.volume-size` | PVCs |
 | `orch.kubernetes.image-pull-secret` | If the tool registry needs credentials |
 | `orch.kubernetes.internal-cidrs` | See network isolation |
-| `orch.kubernetes.transfer-timeout` | How long a file transfer or copy between volumes may take, image pull included. Default `PT30M` |
+| `orch.kubernetes.transfer-timeout` | How long a request waits for a transfer Pod, a copy Job or a volume being deleted, image pull included. Default `PT2M`: a start can wait twice (a volume being deleted, then a copy), which stays below local-learning-api's 300 seconds. A Pod stuck in `ImagePullBackOff`, `InvalidImageName`, `ErrImageNeverPull`, `CreateContainerConfigError` or `CreateContainerError` fails the request at once |
 
 The Docker event listener (pipeline cleanup, exit codes) does not start under
 the Kubernetes backend, and neither does the startup cleanup of orphaned
@@ -126,12 +139,14 @@ orch-api's ServiceAccount needs, in its namespace:
 | `pods/log` | get |
 | `pods/exec` | get, create |
 | `services` | get, create |
-| `persistentvolumeclaims` | get, list, create, delete, deletecollection |
-| `networkpolicies` (networking.k8s.io) | create, delete |
+| `persistentvolumeclaims` | get, list, watch, create, delete, deletecollection |
+| `networkpolicies` (networking.k8s.io) | get, create, delete |
 
 `get` on `pods/exec` as well as `create`: the client opens exec over a
 WebSocket, an HTTP GET upgrade, which the API server authorizes as `get`
-(with `create` alone, uploads into a volume fail with 403).
+(with `create` alone, uploads into a volume fail with 403). `watch` on
+`persistentvolumeclaims`: re-running a node waits for its old volume to be
+deleted. `get` on `networkpolicies`: cleanup checks a policy's owner first.
 
 And, for `GET /docker/info` only, `list` on `nodes` (cluster-scoped). Where
 the `OwnerReferencesPermissionEnforcement` admission plugin is on (e.g.
@@ -148,8 +163,9 @@ enforces them.
   before anything is created. On Docker the database is joined to the app's
   network or relayed by a forwarder container; the Kubernetes counterpart
   (an egress rule plus a `flnet-db` name for the app) is not built yet.
-- **Maintenance** (`/maintenance`, backup and upgrade): drives Docker
-  directly and stays Docker-only.
+- **Maintenance** (`POST /maintenance/{mode}`: backup, restore, upgrade):
+  drives Docker directly. On Kubernetes it answers 501 Not Implemented
+  before doing anything. `GET /maintenance` still reports the status.
 - **`needsHostAccess`**: logged and ignored. Kubernetes has no equivalent of
   `host.docker.internal` short of `hostNetwork`.
 - `container.memory.swap`, `container.enable.oomkill-disable`: no Kubernetes
