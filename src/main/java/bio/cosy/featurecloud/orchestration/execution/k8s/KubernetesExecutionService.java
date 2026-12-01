@@ -58,7 +58,9 @@ import java.time.Duration;
 import java.util.Objects;
 
 import io.quarkus.runtime.StartupEvent;
+import jakarta.annotation.Priority;
 import jakarta.enterprise.event.Observes;
+import jakarta.interceptor.Interceptor;
 import org.eclipse.microprofile.config.inject.ConfigProperty;
 
 import java.io.BufferedReader;
@@ -138,8 +140,11 @@ public class KubernetesExecutionService implements AppExecutionService {
      * Fails startup on the Kubernetes backend when {@code container.name} is
      * not a lowercase DNS label: Job, Service and PVC names are built from
      * it, and Kubernetes would reject them only at the first run.
+     * Runs after the default-priority startup observers, NamingService's among
+     * them: CDI does not order observers of equal priority, and Quarkus 4
+     * happened to call this one first.
      */
-    void validateSystemName(@Observes StartupEvent event) {
+    void validateSystemName(@Observes @Priority(Interceptor.Priority.LIBRARY_AFTER) StartupEvent event) {
         if (!"kubernetes".equals(executionBackend)) {
             return;
         }
@@ -176,12 +181,7 @@ public class KubernetesExecutionService implements AppExecutionService {
     public AppRun startApplication(StartWorkflowNodeDTO dto, String inputVolumeName, String outputVolumeName, boolean autokill) {
         Log.infof("[k8s] Creating Job for node %d in workflow %d", dto.getWorkflowNodeId(), dto.getWorkflowId());
 
-        // Refuse before anything exists: the Docker backend relays the source through a forwarder container,
-        // which has no Kubernetes counterpart yet, and the app must not run without the source it asked for.
-        if (StringUtils.isNotBlank(dto.getExternalSource())) {
-            throw new UnsupportedOperationException(
-                    "External sources are not supported by the Kubernetes backend yet: " + dto.getExternalSource());
-        }
+        ensureExternalSourceSupported(dto.getExternalSource());
 
         List<Volume> volumes = new ArrayList<>();
         List<VolumeMount> mounts = new ArrayList<>();
@@ -561,6 +561,17 @@ public class KubernetesExecutionService implements AppExecutionService {
         }
         return new Peer(address, peerNamespace, service.getSpec().getSelector(), targetPort,
                 peerNamespace.equals(namespace()));
+    }
+
+    // The Docker backend relays the source through a forwarder container, which has no Kubernetes counterpart
+    // yet, and the app must not run without the source it asked for. WorkflowNodeBO calls this before it
+    // creates volumes or the run record; startApplication checks again for other callers.
+    @Override
+    public void ensureExternalSourceSupported(String externalSource) {
+        if (StringUtils.isNotBlank(externalSource)) {
+            throw new UnsupportedOperationException(
+                    "External sources are not supported by the Kubernetes backend yet: " + externalSource);
+        }
     }
 
     @Override

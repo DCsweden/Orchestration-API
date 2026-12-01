@@ -134,4 +134,30 @@ class KubernetesVolumeAdminServiceTest {
             Files.deleteIfExists(file);
         }
     }
+
+    @Test
+    void downloadedFilesSitAtTheTopLikeDockersNotUnderTheMountDir(@org.junit.jupiter.api.io.TempDir Path tmp) throws Exception {
+        // What fabric8's dir("/data").copy(tmp) leaves behind
+        Files.createDirectories(tmp.resolve("data/sub"));
+        Files.writeString(tmp.resolve("data/result.csv"), "r");
+        Files.writeString(tmp.resolve("data/sub/model.bin"), "m");
+        Files.writeString(tmp.resolve("data/data"), "a file named like the mount dir");
+
+        KubernetesVolumeAdminService.unwrapCopiedDir(tmp, "data");
+
+        assertEquals("r", Files.readString(tmp.resolve("result.csv")));
+        assertEquals("m", Files.readString(tmp.resolve("sub/model.bin")));
+        assertEquals("a file named like the mount dir", Files.readString(tmp.resolve("data")));
+        try (var top = Files.list(tmp)) {
+            assertEquals(3, top.count(), "only the volume's own entries");
+        }
+    }
+
+    @Test
+    void anEmptyDownloadIsLeftAsIs(@org.junit.jupiter.api.io.TempDir Path tmp) throws Exception {
+        KubernetesVolumeAdminService.unwrapCopiedDir(tmp, "data");
+        try (var top = Files.list(tmp)) {
+            assertEquals(0, top.count());
+        }
+    }
 }

@@ -78,6 +78,7 @@ public class WorkflowNodeBO {
         // Checked before anything is created so a misconfigured orchestrator does not leave a
         // started container behind that can never reach what it needs
         appExecutionService.ensureNetworkAccessConfigured(access);
+        appExecutionService.ensureExternalSourceSupported(createDTO.getExternalSource());
 
         ensureNotRunningAlready(createDTO);
         try {

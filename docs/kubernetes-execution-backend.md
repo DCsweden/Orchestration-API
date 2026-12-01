@@ -70,6 +70,13 @@ fails the start before anything is created
 (`ensureNetworkAccessConfigured`, as `DockerNetworkService.ensureAccessIsConfigured`
 does on Docker). Turn it off with `orch.kubernetes.network-isolation.enabled=false`.
 
+The NetworkPolicy exists before the Job is released, but the network plugin
+enforces it, and some plugins do so only once the Pod has an IP. On k3s
+(kube-router) a new Pod reached a forbidden Service during its first second.
+Plugins that apply policy before the Pod's network comes up (for example
+Calico or Cilium, or the Amazon VPC CNI in its strict enforcing mode) leave
+no such window.
+
 ### Ownership
 
 Everything orch-api creates carries this deployment's labels

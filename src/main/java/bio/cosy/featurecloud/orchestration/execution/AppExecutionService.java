@@ -79,6 +79,14 @@ public interface AppExecutionService {
      * cache, so the default is a no-op.
      */
     /**
+     * Refuses, before any volume, run record or container exists, an external source this backend cannot
+     * provide. Backends that support external sources accept everything here and check it in
+     * {@link #connectExternalSource}.
+     */
+    default void ensureExternalSourceSupported(String externalSource) {
+    }
+
+    /**
      * Gives the started app access to an allowed external database ({@code container.network.external-sources}).
      * A blank source means none. Backends that cannot provide one must refuse the start instead of running the
      * app without the source it was started for.
