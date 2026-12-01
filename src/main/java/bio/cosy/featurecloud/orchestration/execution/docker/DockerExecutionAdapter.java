@@ -10,6 +10,7 @@ import bio.cosy.featurecloud.orchestration.execution.AppStatus;
 import bio.cosy.featurecloud.orchestration.execution.DockerBackend;
 import bio.cosy.featurecloud.orchestration.service.DockerAppService;
 import bio.cosy.featurecloud.orchestration.service.DockerCleanupService;
+import bio.cosy.featurecloud.orchestration.service.DockerNetworkExternalDBService;
 import bio.cosy.featurecloud.orchestration.service.DockerNetworkService;
 import bio.cosy.featurecloud.orchestration.service.DockerPullService;
 
@@ -45,6 +46,9 @@ public class DockerExecutionAdapter implements AppExecutionService {
 
     @Inject
     DockerNetworkService dockerNetworkService;
+
+    @Inject
+    DockerNetworkExternalDBService dockerNetworkExternalDBService;
 
     @Override
     public void ensureImageAvailable(String image) {
@@ -151,6 +155,11 @@ public class DockerExecutionAdapter implements AppExecutionService {
     @Override
     public void connectNetworks(String id, ContainerNetworkAccess access) {
         dockerNetworkService.connectContainerToNetworks(id, access);
+    }
+
+    @Override
+    public void connectExternalSource(String id, String externalSource) {
+        dockerNetworkExternalDBService.connectExternalSource(id, externalSource);
     }
 
     @Override

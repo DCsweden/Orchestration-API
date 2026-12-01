@@ -24,8 +24,16 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  */
 class DockerWireContractTest {
 
-    // Same as Quarkus' default: unknown properties are ignored, not fatal.
-    private final ObjectMapper mapper = new ObjectMapper()
+    // Writes like orch-api: Quarkus 4 serializes with Jackson 3, with enums by
+    // name as configured in EnumJacksonCustomizer.
+    private final tools.jackson.databind.json.JsonMapper server = tools.jackson.databind.json.JsonMapper.builder()
+            .disable(tools.jackson.databind.cfg.EnumFeature.READ_ENUMS_USING_TO_STRING)
+            .disable(tools.jackson.databind.cfg.EnumFeature.WRITE_ENUMS_USING_TO_STRING)
+            .build();
+
+    // Reads like the client: core-learning-api still uses Jackson 2, with
+    // Quarkus' default that unknown properties are ignored, not fatal.
+    private final ObjectMapper client = new ObjectMapper()
             .configure(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES, false);
 
     static class CreateContainerResponseDTO {
@@ -44,8 +52,8 @@ class DockerWireContractTest {
 
     @Test
     void startResponseIdSurvivesTheRoundTrip() throws Exception {
-        String json = mapper.writeValueAsString(new AppRun("23066b0878f77e41-fc-g7-id42"));
-        CreateContainerResponseDTO read = mapper.readValue(json, CreateContainerResponseDTO.class);
+        String json = server.writeValueAsString(new AppRun("23066b0878f77e41-fc-g7-id42"));
+        CreateContainerResponseDTO read = client.readValue(json, CreateContainerResponseDTO.class);
 
         assertEquals("23066b0878f77e41-fc-g7-id42", read.id, json);
         assertEquals(0, read.warnings.length, json);
@@ -62,8 +70,8 @@ class DockerWireContractTest {
                 List.of("vol-in"),
                 "app-23066b0878f77e41-fc-g7-id42");
 
-        String json = mapper.writeValueAsString(instance);
-        ContainerDTO read = mapper.readValue(json, ContainerDTO.class);
+        String json = server.writeValueAsString(instance);
+        ContainerDTO read = client.readValue(json, ContainerDTO.class);
 
         assertEquals("23066b0878f77e41-fc-g7-id42", read.id, json);
         assertEquals("ghcr.io/fedlearnnet/some-tool:1", read.image, json);
@@ -83,7 +91,7 @@ class DockerWireContractTest {
                 Map.entry(AppStatus.SUCCEEDED, "Exited (0)"),
                 Map.entry(AppStatus.FAILED, "Exited (1)"))) {
             AppInstance i = new AppInstance("x", "x", "img", Map.of(), c.getKey(), List.of(), "x");
-            ContainerDTO read = mapper.readValue(mapper.writeValueAsString(i), ContainerDTO.class);
+            ContainerDTO read = client.readValue(server.writeValueAsString(i), ContainerDTO.class);
             assertEquals("exited", read.state);
             assertEquals(c.getValue(), read.status);
         }
@@ -110,14 +118,15 @@ class DockerWireContractTest {
     void volumeResponsesKeepDockersFieldNames() throws Exception {
         // The /volume API returned docker-java's InspectVolumeResponse before
         // the backend split; its JSON must not change for Docker callers.
-        var inspect = mapper.readValue(
+        // Reference: what the API sent before, docker-java's type through Jackson 2.
+        var inspect = client.readValue(
                 "{\"Name\":\"v1\",\"Driver\":\"local\",\"Mountpoint\":\"/var/lib/docker/volumes/v1/_data\","
                         + "\"Labels\":{\"a\":\"b\"},\"Options\":{\"o\":\"p\"}}",
                 com.github.dockerjava.api.command.InspectVolumeResponse.class);
-        var dockerJson = mapper.readTree(mapper.writeValueAsString(inspect));
+        var dockerJson = client.readTree(client.writeValueAsString(inspect));
         var dto = bio.cosy.featurecloud.orchestration.api.orchestration.volume.VolumeInfoDTO.docker(
                 inspect.getName(), inspect.getDriver(), inspect.getMountpoint(), inspect.getLabels(), inspect.getOptions());
-        var ourJson = mapper.readTree(mapper.writeValueAsString(dto));
+        var ourJson = client.readTree(server.writeValueAsString(dto));
 
         for (String field : new String[]{"Name", "Driver", "Mountpoint", "Labels", "Options"}) {
             org.junit.jupiter.api.Assertions.assertEquals(dockerJson.get(field), ourJson.get(field), field);

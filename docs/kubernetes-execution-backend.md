@@ -136,6 +136,13 @@ enforces them.
 
 - **Pipelines** (`ContainerPipelineBO`, tool builds): they need a Docker
   daemon inside the build and stay Docker-only.
+- **External sources** (`StartWorkflowNodeDTO.externalSource`,
+  `container.network.external-sources`): a start that names one is refused
+  before anything is created. On Docker the database is joined to the app's
+  network or relayed by a forwarder container; the Kubernetes counterpart
+  (an egress rule plus a `flnet-db` name for the app) is not built yet.
+- **Maintenance** (`/maintenance`, backup and upgrade): drives Docker
+  directly and stays Docker-only.
 - **`needsHostAccess`**: logged and ignored. Kubernetes has no equivalent of
   `host.docker.internal` short of `hostNetwork`.
 - `container.memory.swap`, `container.enable.oomkill-disable`: no Kubernetes

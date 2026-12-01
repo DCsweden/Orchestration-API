@@ -103,6 +103,7 @@ public class WorkflowNodeBO {
             response = appExecutionService.startApplication(createDTO, inputVolumeName, outputVolumeName, false);
 
             appExecutionService.connectNetworks(response.id(), access);
+            appExecutionService.connectExternalSource(response.id(), createDTO.getExternalSource());
         } catch (Exception e) {
             Log.errorf(e, "Failed to start container for workflow %d node %d (image %s, name %s): %s",
                     createDTO.getWorkflowId(), createDTO.getWorkflowNodeId(),

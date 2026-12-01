@@ -78,6 +78,17 @@ public interface AppExecutionService {
      * Removes a locally cached image. Kubernetes nodes manage their own image
      * cache, so the default is a no-op.
      */
+    /**
+     * Gives the started app access to an allowed external database ({@code container.network.external-sources}).
+     * A blank source means none. Backends that cannot provide one must refuse the start instead of running the
+     * app without the source it was started for.
+     */
+    default void connectExternalSource(String id, String externalSource) {
+        if (externalSource != null && !externalSource.isBlank()) {
+            throw new UnsupportedOperationException("External sources are not supported by this execution backend");
+        }
+    }
+
     default void removeImage(String name) {
     }
 

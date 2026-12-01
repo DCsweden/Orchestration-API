@@ -176,6 +176,13 @@ public class KubernetesExecutionService implements AppExecutionService {
     public AppRun startApplication(StartWorkflowNodeDTO dto, String inputVolumeName, String outputVolumeName, boolean autokill) {
         Log.infof("[k8s] Creating Job for node %d in workflow %d", dto.getWorkflowNodeId(), dto.getWorkflowId());
 
+        // Refuse before anything exists: the Docker backend relays the source through a forwarder container,
+        // which has no Kubernetes counterpart yet, and the app must not run without the source it asked for.
+        if (StringUtils.isNotBlank(dto.getExternalSource())) {
+            throw new UnsupportedOperationException(
+                    "External sources are not supported by the Kubernetes backend yet: " + dto.getExternalSource());
+        }
+
         List<Volume> volumes = new ArrayList<>();
         List<VolumeMount> mounts = new ArrayList<>();
 

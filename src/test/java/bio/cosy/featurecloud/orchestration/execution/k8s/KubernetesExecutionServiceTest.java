@@ -161,6 +161,21 @@ class KubernetesExecutionServiceTest {
     }
 
     @Test
+    void anExternalSourceIsRefusedBeforeAnythingIsCreated() {
+        prepareForStart(Optional.empty());
+        var dto = new bio.cosy.featurecloud.orchestration.api.orchestration.workflow.StartWorkflowNodeDTO();
+        dto.setWorkflowId(5L);
+        dto.setWorkflowNodeId(9L);
+        dto.setAppImage("tool:1");
+        dto.setExternalSource("db.example.org:5432");
+
+        assertThrows(UnsupportedOperationException.class,
+                () -> service.startApplication(dto, "in-5-9", "out-5-9", false));
+        assertTrue(client.batch().v1().jobs().inNamespace(NS).list().getItems().isEmpty(), "no Job");
+        assertTrue(client.persistentVolumeClaims().inNamespace(NS).list().getItems().isEmpty(), "no PVC");
+    }
+
+    @Test
     void internetAccessNeverReachesTheCloudMetadataService() {
         prepareForStart(Optional.of(List.of("10.0.0.0/8")));
         var run = service.startApplication(app(true));
