@@ -216,6 +216,9 @@ public class DockerVolumeService {
             Log.warn("Cannot move data to workspace: file does not exist");
             throw new Exception("File does not exist: " + file.toAbsolutePath());
         }
+        // Docker would create a missing volume without labels when the transfer container mounts it,
+        // so it would not be owned and could not be removed. An existing volume keeps its labels.
+        createVolume(volumeName);
         String fileName = file.getFileName().toString();
         Path hostDir = file.getParent();
         if (containerConfig.fileTransferVolume().path().isPresent()) {
