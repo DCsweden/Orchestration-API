@@ -58,7 +58,9 @@ import java.time.Duration;
 import java.util.Objects;
 
 import io.quarkus.runtime.StartupEvent;
+import jakarta.annotation.Priority;
 import jakarta.enterprise.event.Observes;
+import jakarta.interceptor.Interceptor;
 import org.eclipse.microprofile.config.inject.ConfigProperty;
 
 import java.io.BufferedReader;
@@ -138,8 +140,11 @@ public class KubernetesExecutionService implements AppExecutionService {
      * Fails startup on the Kubernetes backend when {@code container.name} is
      * not a lowercase DNS label: Job, Service and PVC names are built from
      * it, and Kubernetes would reject them only at the first run.
+     * Runs after the default-priority startup observers, NamingService's among
+     * them: CDI does not order observers of equal priority, and some builds
+     * called this one first.
      */
-    void validateSystemName(@Observes StartupEvent event) {
+    void validateSystemName(@Observes @Priority(Interceptor.Priority.LIBRARY_AFTER) StartupEvent event) {
         if (!"kubernetes".equals(executionBackend)) {
             return;
         }

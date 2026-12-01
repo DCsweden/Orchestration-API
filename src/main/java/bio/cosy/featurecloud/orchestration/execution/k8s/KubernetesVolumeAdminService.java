@@ -25,6 +25,7 @@ import jakarta.ws.rs.InternalServerErrorException;
 import jakarta.ws.rs.NotFoundException;
 import org.eclipse.microprofile.config.inject.ConfigProperty;
 
+import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
@@ -209,7 +210,35 @@ public class KubernetesVolumeAdminService implements VolumeAdminService {
                 throw new InternalServerErrorException("Download from volume " + volumeName + " failed");
             }
         });
+        try {
+            unwrapCopiedDir(tmpDir, Path.of(MOUNT_PATH).getFileName().toString());
+        } catch (IOException e) {
+            throw new InternalServerErrorException("Download from volume " + volumeName + " failed", e);
+        }
         return tmpDir;
+    }
+
+    /**
+     * fabric8 copies the directory itself, so the volume's files land in
+     * {@code target/<dirName>/}. The Docker backend puts them directly in
+     * {@code target}, and callers (the zip download, local-learning-api)
+     * expect that layout, so the files are moved up a level. The copy is
+     * renamed first, so a file named {@code dirName} in the volume can't clash.
+     */
+    static void unwrapCopiedDir(Path target, String dirName) throws IOException {
+        Path copied = target.resolve(dirName);
+        if (!Files.isDirectory(copied)) {
+            return;
+        }
+        Path staging = Files.createTempDirectory(target, ".copy-");
+        Files.delete(staging);
+        Files.move(copied, staging);
+        try (var children = Files.list(staging)) {
+            for (Path child : children.toList()) {
+                Files.move(child, target.resolve(child.getFileName().toString()));
+            }
+        }
+        Files.delete(staging);
     }
 
     /**
