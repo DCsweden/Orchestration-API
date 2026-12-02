@@ -1,7 +1,9 @@
 package bio.cosy.featurecloud.orchestration.api.orchestration.volume;
 
 import bio.cosy.featurecloud.orchestration.api.orchestration.workflow.StartWorkflowNodeDTO;
+import bio.cosy.featurecloud.orchestration.docker.DockerVolumeType;
 import bio.cosy.featurecloud.orchestration.execution.VolumeAdminService;
+import bio.cosy.featurecloud.orchestration.execution.VolumeExecutionService;
 import com.github.dockerjava.api.exception.NotFoundException;
 import io.quarkus.logging.Log;
 import jakarta.enterprise.context.ApplicationScoped;
@@ -25,6 +27,9 @@ public class VolumeServiceImpl implements VolumeService {
     @Inject
     VolumeAdminService volumeAdminService;
 
+    @Inject
+    VolumeExecutionService volumeExecutionService;
+
     @Override
     public List<VolumeInfoDTO> listVolumes() {
         return volumeAdminService.listVolumes();
@@ -47,6 +52,9 @@ public class VolumeServiceImpl implements VolumeService {
         createDTO.setWorkflowNodeId(workflowNodeId);
         createDTO.setWorkflowId(workflowId);
         String volumeName = createDTO.getInputVolumeName();
+        // Inputs are uploaded before the node starts. Without the workflow labels, the workflow cleanup
+        // would not find the volume, and labels cannot be added to an existing volume.
+        volumeExecutionService.ensureVolume(workflowId, DockerVolumeType.INPUT, volumeName);
         return uploadFiles(volumeName, file, fileName);
     }
 
@@ -57,6 +65,7 @@ public class VolumeServiceImpl implements VolumeService {
         createDTO.setWorkflowId(workflowId);
 
         String volumeName = createDTO.getInputVolumeName();
+        volumeExecutionService.ensureVolume(workflowId, DockerVolumeType.INPUT, volumeName);
         return uploadConfig(volumeName, config);
     }
 
@@ -179,6 +188,8 @@ public class VolumeServiceImpl implements VolumeService {
         String inputVolume = createDTO.getInputVolumeName();
 
         try {
+            volumeExecutionService.ensureVolume(workflowId, DockerVolumeType.INPUT, inputVolume);
+            volumeExecutionService.ensureVolume(workflowId, DockerVolumeType.OUTPUT, outputVolume);
             volumeAdminService.moveDataFromInputToOutput(inputVolume, outputVolume);
         } catch (Exception e) {
             Log.errorf("Error moving files from input to output volume: %s", e.getMessage());

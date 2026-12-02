@@ -54,8 +54,12 @@ public class KubernetesVolumeService implements VolumeExecutionService {
     @ConfigProperty(name = "orch.kubernetes.image-pull-secret")
     Optional<String> imagePullSecret;
 
-    /** How long a copy between volumes may take (image pull and disk attach included). */
-    @ConfigProperty(name = "orch.kubernetes.transfer-timeout", defaultValue = "PT30M")
+    /**
+     * How long a request waits for a copy between volumes, or for a volume
+     * that is being deleted (image pull and disk attach included). See
+     * KubernetesVolumeAdminService.transferTimeout for the default.
+     */
+    @ConfigProperty(name = "orch.kubernetes.transfer-timeout", defaultValue = "PT2M")
     java.time.Duration transferTimeout;
 
     @ConfigProperty(name = "container.file-transfer.grant-users")
@@ -155,6 +159,10 @@ public class KubernetesVolumeService implements VolumeExecutionService {
                     .withNewTemplate()
                         .withNewSpec()
                             .withRestartPolicy("Never")
+                            // A copy helper needs no API token for the namespace's
+                            // service account, no environment variables naming its Services.
+                            .withAutomountServiceAccountToken(false)
+                            .withEnableServiceLinks(false)
                             .addNewContainerLike(new io.fabric8.kubernetes.api.model.Container())
                                 .withName("copy")
                                 .withImage("alpine:latest")
@@ -186,14 +194,7 @@ public class KubernetesVolumeService implements VolumeExecutionService {
         client.batch().v1().jobs().inNamespace(namespace()).resource(job).create();
 
         try {
-            Job finished = client.batch().v1().jobs().inNamespace(namespace()).withName(jobName)
-                    .waitUntilCondition(j -> j != null && j.getStatus() != null
-                                    && ((j.getStatus().getSucceeded() != null && j.getStatus().getSucceeded() > 0)
-                                        || (j.getStatus().getFailed() != null && j.getStatus().getFailed() > 0)),
-                            transferTimeout.toSeconds(), TimeUnit.SECONDS);
-
-            boolean succeeded = finished != null && finished.getStatus() != null
-                    && finished.getStatus().getSucceeded() != null && finished.getStatus().getSucceeded() > 0;
+            boolean succeeded = K8sWait.jobFinished(client, namespace(), jobName, transferTimeout);
             if (!succeeded) {
                 String logs = fetchLogsBestEffort(jobName);
                 Log.errorf("[k8s] Copy Job %s did not succeed — logs: %s", jobName, logs);

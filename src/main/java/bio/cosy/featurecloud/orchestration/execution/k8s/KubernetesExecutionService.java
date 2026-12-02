@@ -273,6 +273,10 @@ public class KubernetesExecutionService implements AppExecutionService {
                         .endMetadata()
                         .withNewSpec()
                             .withRestartPolicy("Never")
+                            // Tools are third-party code: no API token for the namespace's
+                            // service account, no environment variables naming its Services.
+                            .withAutomountServiceAccountToken(false)
+                            .withEnableServiceLinks(false)
                             .addNewContainerLike(new io.fabric8.kubernetes.api.model.Container())
                                 .withName("tool")
                                 .withImage(image)
@@ -745,7 +749,18 @@ public class KubernetesExecutionService implements AppExecutionService {
     private void removeNetworkPolicy(String jobName) {
         // Named after the Job (see applyNetworkIsolation) and owned by it, so
         // deleting the Job removes it too; this covers keeping the Job.
-        client.network().v1().networkPolicies().inNamespace(namespace()).withName(jobName).delete();
+        // The name comes from the caller, so a policy orch-api doesn't own
+        // (a namespace's default-deny, one guarding a database) is left alone.
+        var resource = client.network().v1().networkPolicies().inNamespace(namespace()).withName(jobName);
+        var policy = resource.get();
+        if (policy == null) {
+            return;
+        }
+        if (!K8sLabels.isOwned(policy.getMetadata().getLabels())) {
+            Log.warnf("[k8s] Refusing to delete NetworkPolicy %s: it is not managed by this orch-api", jobName);
+            return;
+        }
+        resource.delete();
     }
 
     private static List<String> claimNames(Job job) {

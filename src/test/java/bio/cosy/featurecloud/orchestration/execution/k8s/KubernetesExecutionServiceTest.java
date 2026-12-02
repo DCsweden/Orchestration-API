@@ -136,6 +136,39 @@ class KubernetesExecutionServiceTest {
     }
 
     @Test
+    void toolsGetNoApiTokenAndNoServiceLinks() {
+        prepareForStart(Optional.empty());
+        var run = service.startApplication(app(false));
+
+        var pod = client.batch().v1().jobs().inNamespace(NS).withName(run.id()).get().getSpec().getTemplate().getSpec();
+        assertEquals(Boolean.FALSE, pod.getAutomountServiceAccountToken());
+        assertEquals(Boolean.FALSE, pod.getEnableServiceLinks());
+    }
+
+    @Test
+    void cleanupByNameLeavesAPolicyItDoesNotOwn() {
+        // A namespace's own policy, sharing no Job: the name alone must not be enough.
+        client.network().v1().networkPolicies().inNamespace(NS).resource(new NetworkPolicyBuilder()
+                .withNewMetadata().withName("default-deny").endMetadata()
+                .withNewSpec().withNewPodSelector().endPodSelector().withPolicyTypes("Ingress", "Egress").endSpec()
+                .build()).create();
+
+        service.cleanupContainer("default-deny", true, true, true);
+
+        assertNotNull(client.network().v1().networkPolicies().inNamespace(NS).withName("default-deny").get());
+    }
+
+    @Test
+    void cleanupOfARemovedRunStillRemovesItsOwnPolicy() {
+        createRun("run-gone", SYSTEM);
+        client.batch().v1().jobs().inNamespace(NS).withName("run-gone").delete();
+
+        service.cleanupContainer("run-gone", true, true, true);
+
+        assertNull(client.network().v1().networkPolicies().inNamespace(NS).withName("run-gone").get());
+    }
+
+    @Test
     void aRunStartsSuspendedAndIsReleasedOnlyOnceIsolated() {
         prepareForStart(Optional.empty());
         var run = service.startApplication(app(false));
@@ -249,7 +282,9 @@ class KubernetesExecutionServiceTest {
         }
         client.batch().v1().jobs().inNamespace(NS).resource(spec.endSpec().endTemplate().endSpec().build()).create();
         client.network().v1().networkPolicies().inNamespace(NS).resource(new NetworkPolicyBuilder()
-                .withNewMetadata().withName(name).endMetadata().build()).create();
+                .withNewMetadata().withName(name)
+                    .withLabels(Map.of(DockerLabels.SYSTEM_NAME.toString(), system)).endMetadata()
+                .build()).create();
     }
 
     private static void setSystemName(String name) throws Exception {
