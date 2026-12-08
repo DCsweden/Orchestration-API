@@ -220,7 +220,7 @@ public class WorkflowNodeBO {
 
         try {
             Log.infof("Moving data from previous output volume %s to new input volume %s", prevVolumeName, newVolumeName);
-            dockerVolumeService.moveFileToToAnotherContainer(prevVolumeName, newVolumeName, prevInput.getOriginalFileName(), prevInput.getNewFileName());
+            dockerVolumeService.moveFileToVolume(prevVolumeName, newVolumeName, prevInput.getOriginalFileName(), prevInput.getNewFileName());
         } catch (Exception e) {
             Log.errorf("Failed to move data between volumes: %s", e.getMessage());
             throw new BadRequestException(e.getMessage());
