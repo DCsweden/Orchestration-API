@@ -53,7 +53,7 @@ public class MaintenanceBO {
 
     private void checkIfRunning() {
         if (config.deploymentDir().flatMap(directory ->
-                dockerAppService.getByLabels(LabelsHelper.createLabelsForMaintenanceCheck(directory))).isPresent()) {
+                dockerAppService.findByLabels(LabelsHelper.createLabelsForMaintenanceCheck(directory))).isPresent()) {
             throw new ClientErrorException("A backup or upgrade is already running.", Response.Status.CONFLICT);
         }
     }

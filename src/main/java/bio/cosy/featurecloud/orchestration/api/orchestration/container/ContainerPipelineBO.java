@@ -3,6 +3,7 @@ package bio.cosy.featurecloud.orchestration.api.orchestration.container;
 import bio.cosy.featurecloud.orchestration.config.ContainerConfig;
 import bio.cosy.featurecloud.orchestration.config.PipelineConfig;
 import bio.cosy.featurecloud.orchestration.docker.ContainerNetworkAccess;
+import bio.cosy.featurecloud.orchestration.docker.LabelsHelper;
 import bio.cosy.featurecloud.orchestration.service.*;
 import tools.jackson.databind.ObjectMapper;
 import com.github.dockerjava.api.command.CreateContainerResponse;
@@ -153,8 +154,8 @@ public class ContainerPipelineBO {
         Log.debugf("Checking if pipeline %d  already exists",
                 createDTO.getPipelineId());
 
-        Optional<Container> currentContainer = dockerAppService.getCurrentPipelineContainer(createDTO.getPipelineId());
-        Optional<Container> nameContainer = dockerAppService.getByName(createDTO.getContainerName());
+        Optional<Container> currentContainer = dockerAppService.findByLabels(LabelsHelper.createLabelsForPipeline(createDTO.getPipelineId()));
+        Optional<Container> nameContainer = dockerAppService.findOwnedByName(createDTO.getContainerName());
 
         if (currentContainer.isEmpty() && nameContainer.isEmpty()) {
             Log.debug("No existing container found, proceeding with creation");

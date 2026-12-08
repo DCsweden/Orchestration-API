@@ -4,11 +4,11 @@ import bio.cosy.featurecloud.orchestration.api.logging.ContainerLogAO;
 import bio.cosy.featurecloud.orchestration.api.logging.ContainerLogDTO;
 import bio.cosy.featurecloud.orchestration.config.ContainerConfig;
 import bio.cosy.featurecloud.orchestration.docker.ContainerNetworkAccess;
+import bio.cosy.featurecloud.orchestration.docker.LabelsHelper;
 import bio.cosy.featurecloud.orchestration.service.DockerAppService;
+import bio.cosy.featurecloud.orchestration.service.DockerCleanupService;
 import bio.cosy.featurecloud.orchestration.service.DockerNetworkService;
 import bio.cosy.featurecloud.orchestration.service.DockerPullService;
-import bio.cosy.featurecloud.orchestration.service.DockerVolumeService;
-import bio.cosy.featurecloud.orchestration.service.DockerCleanupService;
 import com.github.dockerjava.api.command.CreateContainerResponse;
 import com.github.dockerjava.api.model.Container;
 import io.quarkus.logging.Log;
@@ -33,9 +33,6 @@ import static bio.cosy.featurecloud.orchestration.api.orchestration.container.Co
 
 @ApplicationScoped
 public class ContainerAppBO {
-
-    @Inject
-    DockerVolumeService dockerVolumeService;
 
     @Inject
     DockerAppService dockerAppService;
@@ -146,8 +143,8 @@ public class ContainerAppBO {
         Log.debugf("Checking if container %d group %d already exists",
                 createDTO.getIdentifier(), createDTO.getGroupId());
 
-        Optional<Container> currentContainer = dockerAppService.getCurrentContainer(createDTO.getIdentifier(), createDTO.getGroupId());
-        Optional<Container> nameContainer = dockerAppService.getByName(createDTO.getContainerName());
+        Optional<Container> currentContainer = dockerAppService.findByLabels(LabelsHelper.createGroupLabels(createDTO.getIdentifier(), createDTO.getGroupId()));
+        Optional<Container> nameContainer = dockerAppService.findOwnedByName(createDTO.getContainerName());
 
         if (currentContainer.isEmpty() && nameContainer.isEmpty()) {
             Log.debug("No existing container found, proceeding with creation");

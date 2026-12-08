@@ -240,7 +240,7 @@ public class DockerVolumeService {
         }
     }
 
-    private static Mount volumeMount(String volumeName, DockerVolumeType type) {
+    public static Mount volumeMount(String volumeName, DockerVolumeType type) {
         return new Mount()
                 .withType(MountType.VOLUME)
                 .withSource(volumeName)

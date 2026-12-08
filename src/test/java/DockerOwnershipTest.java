@@ -95,15 +95,15 @@ class DockerOwnershipTest {
             unlabelled.remove(DockerLabels.SYSTEM_NAME.toString());
             createContainer(unlabelled, false, created);
 
-            assertEquals(List.of(own), apps.getWorkflowContainers(WORKFLOW).stream().map(c -> c.getId()).toList());
-            assertEquals(List.of(own), apps.getWorkflowNodeContainers(NODE).stream().map(c -> c.getId()).toList());
-            assertEquals(own, apps.getCurrentWorkflowNode(WORKFLOW, NODE).orElseThrow().getId());
-            assertEquals(own, apps.getCurrentContainer(NODE, WORKFLOW).orElseThrow().getId());
-            assertEquals(own, apps.getCurrentPipelineContainer(WORKFLOW).orElseThrow().getId());
-            assertEquals(List.of(own), apps.getByStepLabel(STEP).stream().map(c -> c.getId()).toList());
+            assertEquals(List.of(own), apps.listByLabels(LabelsHelper.createLabelsWorkflow(WORKFLOW)).stream().map(c -> c.getId()).toList());
+            assertEquals(List.of(own), apps.listByLabels(LabelsHelper.createLabelsForWorkflowNode(NODE)).stream().map(c -> c.getId()).toList());
+            assertEquals(own, apps.findByLabels(LabelsHelper.createLabelsForWorkflowNode(WORKFLOW, NODE)).orElseThrow().getId());
+            assertEquals(own, apps.findByLabels(LabelsHelper.createGroupLabels(NODE, WORKFLOW)).orElseThrow().getId());
+            assertEquals(own, apps.findByLabels(LabelsHelper.createLabelsForPipeline(WORKFLOW)).orElseThrow().getId());
+            assertEquals(List.of(own), apps.listByLabels(LabelsHelper.createLabelsForStepSearch(STEP)).stream().map(c -> c.getId()).toList());
             String foreignName = docker.inspectContainerCmd(other).exec().getName().substring(1);
-            assertTrue(apps.getByName(foreignName).isEmpty());
-            assertTrue(apps.showRunning().stream().noneMatch(c -> c.getId().equals(other)));
+            assertTrue(apps.findOwnedByName(foreignName).isEmpty());
+            assertTrue(apps.listOwned().stream().noneMatch(c -> c.getId().equals(other)));
         } finally {
             created.forEach(this::removeTestContainer);
         }

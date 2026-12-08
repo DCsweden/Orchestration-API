@@ -127,7 +127,7 @@ public class MaintenanceProgressBO {
 
     private Optional<Container> findRunning() {
         return config.deploymentDir().flatMap(directory ->
-                dockerAppService.getByLabels(LabelsHelper.createLabelsForMaintenanceCheck(directory)));
+                dockerAppService.findByLabels(LabelsHelper.createLabelsForMaintenanceCheck(directory)));
     }
 
     private MaintenanceStatusDTO buildRunningStatus(MaintenanceMode mode, String message) {

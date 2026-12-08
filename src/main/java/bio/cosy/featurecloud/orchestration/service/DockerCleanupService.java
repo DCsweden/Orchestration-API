@@ -101,7 +101,7 @@ public class DockerCleanupService {
     }
 
     public void cleanupWorkflow(Long workflowId) {
-        List<Container> containers = dockerAppService.getWorkflowContainers(workflowId);
+        List<Container> containers = dockerAppService.listByLabels(LabelsHelper.createLabelsWorkflow(workflowId));
         for (Container container : containers) {
             cleanupContainer(container.getId(), true, true, true);
         }
@@ -110,7 +110,7 @@ public class DockerCleanupService {
     }
 
     public void cleanupWorkflowNode(Long workflowNodeId) {
-        List<Container> containers = dockerAppService.getWorkflowNodeContainers(workflowNodeId);
+        List<Container> containers = dockerAppService.listByLabels(LabelsHelper.createLabelsForWorkflowNode(workflowNodeId));
         for (Container container : containers) {
             cleanupContainer(container.getId(), true, false, true);
         }

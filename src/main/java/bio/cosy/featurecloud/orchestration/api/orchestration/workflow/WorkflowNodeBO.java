@@ -8,6 +8,7 @@ import bio.cosy.featurecloud.orchestration.api.orchestration.workflow.actions.Wo
 import bio.cosy.featurecloud.orchestration.config.ContainerConfig;
 import bio.cosy.featurecloud.orchestration.docker.ContainerNetworkAccess;
 import bio.cosy.featurecloud.orchestration.docker.DockerVolumeType;
+import bio.cosy.featurecloud.orchestration.docker.LabelsHelper;
 import bio.cosy.featurecloud.orchestration.service.DockerAppService;
 import bio.cosy.featurecloud.orchestration.service.DockerNetworkExternalDBService;
 import bio.cosy.featurecloud.orchestration.service.DockerNetworkService;
@@ -117,7 +118,7 @@ public class WorkflowNodeBO {
             String outputVolumeName = ensureOutputVolume(createDTO);
             //First output, then input to ensure data consistency
             String inputVolumeName = ensureInputVolume(createDTO);
-            response = dockerAppService.startApplication(createDTO, inputVolumeName, outputVolumeName, false);
+            response = dockerAppService.startApplication(createDTO, inputVolumeName, outputVolumeName);
 
             dockerNetworkService.connectContainerToNetworks(response.getId(), access);
             dockerNetworkExternalDBService.connectExternalSource(response.getId(), createDTO.getExternalSource());
@@ -162,8 +163,8 @@ public class WorkflowNodeBO {
         Log.debugf("Checking if container for workflow %d node %d already exists",
                 createDTO.getWorkflowId(), createDTO.getWorkflowNodeId());
 
-        Optional<Container> currentContainer = dockerAppService.getCurrentWorkflowNode(createDTO.getWorkflowId(), createDTO.getWorkflowNodeId());
-        Optional<Container> nameContainer = dockerAppService.getByName(createDTO.getContainerName());
+        Optional<Container> currentContainer = dockerAppService.findByLabels(LabelsHelper.createLabelsForWorkflowNode(createDTO.getWorkflowId(), createDTO.getWorkflowNodeId()));
+        Optional<Container> nameContainer = dockerAppService.findOwnedByName(createDTO.getContainerName());
 
         if (currentContainer.isEmpty() && nameContainer.isEmpty()) {
             Log.debug("No existing container found, proceeding with creation");
@@ -239,7 +240,7 @@ public class WorkflowNodeBO {
     }
 
     public void stopContainerStep(String step, boolean hardCleanup) {
-        List<Container> containers = dockerAppService.getByStepLabel(step);
+        List<Container> containers = dockerAppService.listByLabels(LabelsHelper.createLabelsForStepSearch(step));
         for (Container com : containers) {
             stopContainer(com.getId(), hardCleanup);
         }

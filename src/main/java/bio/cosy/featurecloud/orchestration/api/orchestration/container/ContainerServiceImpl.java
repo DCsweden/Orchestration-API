@@ -56,7 +56,7 @@ public class ContainerServiceImpl implements ContainerService {
 
     @Override
     public List<Container> list() {
-        return dockerAppService.showRunning();
+        return dockerAppService.listOwned();
     }
 
     @Override
@@ -154,7 +154,7 @@ public class ContainerServiceImpl implements ContainerService {
 
     @Override
     public List<Container> listFeatureCloud() {
-        return dockerAppService.showFeatureCloudContainers();
+        return dockerAppService.listOwned();
     }
 
     @Override
