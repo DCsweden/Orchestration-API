@@ -257,7 +257,7 @@ public class DockerVolumeService {
 
     private void runCopy(List<Mount> mounts, String source, String target) throws Exception {
         dockerAppService.loadApplicationImage(UTILITY_IMAGE);
-        String command = String.join(" ", buildCopyWithChownCmd(source, target));
+        String command = buildCopyCommand(source, target);
         Log.debugf("Copy command: %s", command);
         String containerId = dockerClient.createContainerCmd(UTILITY_IMAGE)
                 .withHostConfig(HostConfig.newHostConfig().withMounts(mounts))
@@ -273,6 +273,7 @@ public class DockerVolumeService {
             Log.infof("Copy %s -> %s finished: container=%s exitCode=%d", source, target, containerId, exitCode);
             if (exitCode != 0) {
                 logContainerOutput(containerId);
+                throw new IllegalStateException("Copy " + source + " -> " + target + " failed with exit code " + exitCode);
             }
         } finally {
             if (!dockerAppService.removeApplication(containerId)) {
@@ -302,7 +303,8 @@ public class DockerVolumeService {
         }
     }
 
-    private String[] buildCopyWithChownCmd(String inputPath, String outputPath) {
+    // one script for the sh -c entrypoint; set -e makes a failed cp the exit code, chown and chmod stay best effort
+    private String buildCopyCommand(String inputPath, String outputPath) {
         if (inputPath == null || inputPath.isBlank()) {
             throw new IllegalArgumentException("inputPath is empty");
         }
@@ -310,17 +312,12 @@ public class DockerVolumeService {
             throw new IllegalArgumentException("outputPath is empty");
         }
 
-        String in = inputPath.replace("\"", "\\\"");
-        String out = outputPath.replace("\"", "\\\"");
+        return "set -e; cp -a " + shellQuote(inputPath) + " " + shellQuote(outputPath)
+                + getChownUserCommand(outputPath).map(chown -> "; " + chown).orElse("");
+    }
 
-        String chownCmd = getChownUserCommand(outputPath).orElse(":");
-
-        return new String[]{
-                "sh", "-c",
-                "set -e; " +
-                        "cp -a \"" + in + "\" \"" + out + "\"; " +
-                        chownCmd
-        };
+    private static String shellQuote(String value) {
+        return "'" + value.replace("'", "'\\''") + "'";
     }
 
     private void chmodReadableForAll(Path p) {
@@ -358,7 +355,7 @@ public class DockerVolumeService {
             if (!groups.isEmpty()) {
                 g = (i < groups.size()) ? groups.get(i) : defaultGroup;
             }
-            String target = "\"" + path.replace("\"", "\\\"") + "\"";
+            String target = shellQuote(path);
             if (g == null || g.isBlank()) {
                 parts.add("chown -R " + u + " " + target + " 2>/dev/null || true");
             } else {
