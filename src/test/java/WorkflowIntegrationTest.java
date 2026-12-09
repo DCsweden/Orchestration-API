@@ -180,7 +180,7 @@ public class WorkflowIntegrationTest {
                     .contentType(MediaType.MULTIPART_FORM_DATA)
                     .when().post("/volume/workflow/{workflowId}/node/{workflowNodeId}/upload", workflowId, 1L)
                     .then()
-                    .statusCode(200);
+                    .statusCode(204);
             given()
                     .when().put("/volume/workflow/{workflowId}/node/{workflowNodeId}/move-to-output", workflowId, 1L)
                     .then()

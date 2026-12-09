@@ -1,5 +1,6 @@
 package bio.cosy.featurecloud.orchestration;
 
+import io.quarkus.logging.Log;
 import bio.cosy.featurecloud.orchestration.base.ErrorResponseDTO;
 import jakarta.ws.rs.WebApplicationException;
 import jakarta.ws.rs.core.MediaType;
@@ -19,6 +20,9 @@ public class WebApplicationExceptionMapper implements ExceptionMapper<WebApplica
                 ? r.getStatusInfo().getReasonPhrase()
                 : "Error";
 
+        if (status >= 500) {
+            Log.error("Request failed", ex);
+        }
         var body = new ErrorResponseDTO(status, reason, ex.getMessage());
 
         return Response.status(status)

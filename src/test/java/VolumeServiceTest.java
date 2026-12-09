@@ -9,10 +9,17 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.TestMethodOrder;
 import org.junit.jupiter.api.io.TempDir;
 
+import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.Paths;
+import java.util.HashSet;
+import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
+import java.util.zip.ZipEntry;
+import java.util.zip.ZipInputStream;
 import com.github.dockerjava.api.DockerClient;
 import jakarta.inject.Inject;
 
@@ -94,18 +101,17 @@ public class VolumeServiceTest {
                 .body("Name", equalTo(VOLUME_NAME));
     }
 
-    //TODO
-    /*
     @Test
     @Order(6)
-    public void volumeSizeInitiallyZero() {
+    public void uploadConfigToVolume() {
         given()
-                .when().get("{name}/size", VOLUME_NAME)
+                .contentType(ContentType.JSON)
+                .body(Map.of("content", "rounds: 1", "fileName", "config", "fileType", ".yml"))
+                .when().post("{name}/config/upload", VOLUME_NAME)
                 .then()
-                .statusCode(200)
-                .body(notNullValue())
-                .body(startsWith("0"));
-    }*/
+                .statusCode(204)
+                .body(emptyString());
+    }
 
     @Test
     @Order(7)
@@ -118,18 +124,42 @@ public class VolumeServiceTest {
                 .contentType(MediaType.MULTIPART_FORM_DATA)
                 .when().post("{name}/upload", VOLUME_NAME)
                 .then()
-                .statusCode(anyOf(is(200), is(204)));
+                .statusCode(204)
+                .body(emptyString());
+    }
+
+    @Test
+    public void failedUploadDoesNotEchoTheRequest(@TempDir Path tempDir) throws IOException {
+        Path file = tempDir.resolve("hello.txt");
+        Files.writeString(file, "Hello Volume!");
+
+        given()
+                .multiPart("file", file.toFile())
+                .contentType(MediaType.MULTIPART_FORM_DATA)
+                .when().post("{name}/upload", "bad<script>alert(1)</script>")
+                .then()
+                .statusCode(400)
+                .body(emptyString());
     }
 
     @Test
     @Order(8)
-    public void downloadFilesFromVolume() {
-        given()
+    public void downloadFilesFromVolume() throws IOException {
+        byte[] zip = given()
                 .when().get("{name}/download", VOLUME_NAME)
                 .then()
                 .statusCode(200)
                 .contentType("application/zip")
-                .body(notNullValue());
+                .extract().asByteArray();
+
+        Set<String> names = new HashSet<>();
+        try (ZipInputStream zis = new ZipInputStream(new ByteArrayInputStream(zip))) {
+            for (ZipEntry entry = zis.getNextEntry(); entry != null; entry = zis.getNextEntry()) {
+                names.add(Paths.get(entry.getName()).getFileName().toString());
+            }
+        }
+        org.junit.jupiter.api.Assertions.assertTrue(names.containsAll(Set.of("hello.txt", "config.yml")),
+                "Download should contain the uploaded file and config, got " + names);
     }
 
     @Test

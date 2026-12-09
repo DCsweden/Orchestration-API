@@ -26,6 +26,9 @@ public class VolumeServiceImpl implements VolumeService {
     @Inject
     DockerVolumeService dockerVolumeService;
 
+    @Inject
+    VolumeServiceHelper volumeServiceHelper;
+
     @Override
     public List<InspectVolumeResponse> listVolumes() {
         return dockerVolumeService.listVolumes();
@@ -54,51 +57,26 @@ public class VolumeServiceImpl implements VolumeService {
 
     @Override
     public Response uploadFiles(String name, FileUpload file, String fileName) {
-        Log.infof("Uploading file %s to volume %s", fileName, name);
-        try {
-            Path tempFile = file.uploadedFile();
-            dockerVolumeService.moveDataToWorkspace(
-                    name,
-                    tempFile,
-                    Optional.ofNullable(fileName).orElse(file.fileName())
-            );
-            return Response
-                    .ok()
-                    .entity("File successfully uploaded into volume '" + name + "'.")
-                    .build();
-
-        } catch (Exception e) {
-            return Response
-                    .status(Response.Status.BAD_REQUEST)
-                    .entity("Upload failed: " + e.getMessage())
-                    .build();
-        }
+        return volumeServiceHelper.moveIntoVolume(name, file.uploadedFile(), Optional.ofNullable(fileName).orElse(file.fileName()));
     }
 
     @Override
     public Response uploadConfig(String name, ConfigYMLDTO config) {
+        String fileName = Optional.ofNullable(config.fileName).orElse("config")
+                + Optional.ofNullable(config.fileType).orElse(".yml");
+        Path tempFile = null;
         try {
-            String fileName = Optional.ofNullable(config.fileName).orElse("config");
-            String fileType = Optional.ofNullable(config.fileType).orElse(".yml");
-            Path tempFile = Files.createTempFile(fileName, fileType);
+            tempFile = Files.createTempFile("orch-config", ".tmp");
             Files.writeString(tempFile, config.content);
-            dockerVolumeService.moveDataToWorkspace(
-                    name,
-                    tempFile,
-                    fileName + fileType
-            );
-            return Response
-                    .ok()
-                    .entity("File successfully uploaded into volume '" + name + "'.")
-                    .build();
-
-        } catch (Exception e) {
-            return Response
-                    .status(Response.Status.BAD_REQUEST)
-                    .entity("Upload failed: " + e.getMessage())
-                    .build();
+            return volumeServiceHelper.moveIntoVolume(name, tempFile, fileName);
+        } catch (IOException e) {
+            Log.errorf(e, "Could not stage config %s for volume %s", fileName, name);
+            return Response.status(Response.Status.BAD_REQUEST).build();
+        } finally {
+            volumeServiceHelper.deleteQuietly(tempFile);
         }
     }
+
 
     @Override
     public Response downloadFiles(String name) {
@@ -138,12 +116,12 @@ public class VolumeServiceImpl implements VolumeService {
         } catch (NotFoundException e) {
             Log.warnf("Volume download refused: volume=%s does not exist", name);
             return Response.status(Response.Status.NOT_FOUND)
-                    .entity("Output volume does not exist: " + name).build();
+                    .entity("Output volume does not exist").build();
         } catch (Exception e) {
             Log.errorf(e, "Volume download failed: volume=%s", name);
             return Response
                     .status(Response.Status.INTERNAL_SERVER_ERROR)
-                    .entity("Download failed: " + e.getMessage())
+                    .entity("Could not create the download archive, details are in the orch-api log")
                     .build();
         }
     }

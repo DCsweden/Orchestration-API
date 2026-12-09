@@ -40,19 +40,21 @@ public interface VolumeService {
     @Path("{name}/upload")
     @Consumes(MediaType.MULTIPART_FORM_DATA)
     @Operation(summary = "Upload a file into a volume")
+    @APIResponse(responseCode = "204", description = "File uploaded")
     Response uploadFiles(@PathParam("name") String name, @RestForm("file") FileUpload file,
                          @RestForm("fileName") String fileName);
 
     @POST
     @Path("{name}/config/upload")
     @Operation(summary = "Upload a config.yml into a volume")
+    @APIResponse(responseCode = "204", description = "Config uploaded")
     Response uploadConfig(@PathParam("name") String name, @Valid ConfigYMLDTO config);
 
     @POST
     @Path("workflow/{workflowId}/node/{workflowNodeId}/upload")
     @Operation(summary = "Upload a file into a volume")
     @Consumes(MediaType.MULTIPART_FORM_DATA)
-    @APIResponse(responseCode = "204", description = "Volume created")
+    @APIResponse(responseCode = "204", description = "File uploaded")
     Response uploadFilesIds(@PathParam("workflowId") Long workflowId,
                             @PathParam("workflowNodeId") Long workflowNodeId,
                             @RestForm("file") FileUpload file,
@@ -60,8 +62,8 @@ public interface VolumeService {
 
     @POST
     @Path("workflow/{workflowId}/node/{workflowNodeId}/upload/config")
-    @Operation(summary = "Upload a file into a volume")
-    @APIResponse(responseCode = "204", description = "Volume created")
+    @Operation(summary = "Upload a config.yml into a volume")
+    @APIResponse(responseCode = "204", description = "Config uploaded")
     Response uploadFilesIdsConfig(@PathParam("workflowId") Long workflowId,
                                   @PathParam("workflowNodeId") Long workflowNodeId,
                                   @Valid ConfigYMLDTO config);

@@ -115,8 +115,9 @@ public class WorkflowNodeBO {
             Log.infof("Moving data from previous output volume %s to new input volume %s", prevVolumeName, newVolumeName);
             dockerVolumeService.moveFileToVolume(prevVolumeName, newVolumeName, prevInput.getOriginalFileName(), prevInput.getNewFileName());
         } catch (Exception e) {
-            Log.errorf("Failed to move data between volumes: %s", e.getMessage());
-            throw new BadRequestException(e.getMessage());
+            Log.errorf(e, "Failed to move data between volumes: %s", e.getMessage());
+            throw new BadRequestException("Could not copy input file " + prevInput.getOriginalFileName()
+                    + " from workflow node " + prevInput.getInputNodeId(), e);
         }
     }
 

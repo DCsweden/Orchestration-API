@@ -59,7 +59,8 @@ public class DockerServiceImpl implements DockerService {
             return Response.ok().build();
         } catch (Exception e) {
             Log.errorf(e, "Error cleaning up workflow %d: %s", workflowId, e.getMessage());
-            return Response.status(INTERNAL_SERVER_ERROR).entity(e.getMessage()).build();
+            return Response.status(INTERNAL_SERVER_ERROR)
+                    .entity("Could not clean up workflow " + workflowId + ", details are in the orch-api log").build();
         }
     }
 
@@ -71,7 +72,9 @@ public class DockerServiceImpl implements DockerService {
         } catch (NotModifiedException e) {
             return Response.ok().build();
         } catch (Exception e) {
-            return Response.status(INTERNAL_SERVER_ERROR).entity(e.getMessage()).build();
+            Log.errorf(e, "Error cleaning up workflow node %d", workflowNodeId);
+            return Response.status(INTERNAL_SERVER_ERROR)
+                    .entity("Could not clean up workflow node " + workflowNodeId + ", details are in the orch-api log").build();
         }
     }
 }

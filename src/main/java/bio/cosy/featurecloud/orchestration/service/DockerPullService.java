@@ -81,7 +81,7 @@ public class DockerPullService {
         } catch (WebApplicationException e) {
             throw e;
         } catch (Exception e) {
-            throw new InternalServerErrorException("Could not pull " + imageName + ": " + e.getMessage(), e);
+            throw new InternalServerErrorException("Could not pull image " + imageName + ", details are in the orch-api log", e);
         }
     }
 
@@ -169,7 +169,7 @@ public class DockerPullService {
             return refusal;
         }
         if (e instanceof NotFoundException) {
-            return new NotFoundException(e.getMessage(), e);
+            return new NotFoundException("Image " + imageName + " was not found in its registry", e);
         }
         return new IllegalStateException("Failed to pull Docker image " + imageName + ": " + e.getMessage(), e);
     }
