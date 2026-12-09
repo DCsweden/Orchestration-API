@@ -7,10 +7,10 @@ import jakarta.inject.Inject;
 import org.eclipse.microprofile.health.HealthCheck;
 import org.eclipse.microprofile.health.HealthCheckResponse;
 import org.eclipse.microprofile.health.HealthCheckResponseBuilder;
-import org.eclipse.microprofile.health.Liveness;
+import org.eclipse.microprofile.health.Readiness;
 
 
-@Liveness
+@Readiness
 public class DockerHealthCheck implements HealthCheck {
 
     @Inject
@@ -20,7 +20,7 @@ public class DockerHealthCheck implements HealthCheck {
     public HealthCheckResponse call() {
         long start = System.nanoTime();
         try {
-            docker.pingCmd().exec(); // erreichbar?
+            docker.pingCmd().exec();
 
             Version version;
             try {
