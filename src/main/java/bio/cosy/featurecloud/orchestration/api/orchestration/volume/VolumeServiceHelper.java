@@ -1,5 +1,7 @@
 package bio.cosy.featurecloud.orchestration.api.orchestration.volume;
 
+import bio.cosy.featurecloud.orchestration.docker.DockerVolumeType;
+import bio.cosy.featurecloud.orchestration.helper.ContainerNames;
 import bio.cosy.featurecloud.orchestration.service.DockerVolumeService;
 import io.quarkus.logging.Log;
 import jakarta.enterprise.context.ApplicationScoped;
@@ -25,6 +27,15 @@ public class VolumeServiceHelper {
             Log.errorf(e, "Upload of %s into volume %s failed", fileName, name);
             return Response.status(Response.Status.BAD_REQUEST).build();
         }
+    }
+
+    // created before the copy: Docker would create a missing volume without the workflow labels,
+    // so the workflow cleanup would not find it, and labels cannot be added later
+    public String createWorkflowVolume(Long workflowId, Long workflowNodeId, DockerVolumeType type) {
+        String name = type == DockerVolumeType.INPUT
+                ? ContainerNames.inputVolume(workflowId, workflowNodeId)
+                : ContainerNames.outputVolume(workflowId, workflowNodeId);
+        return dockerVolumeService.createVolume(workflowId, type, name).getName();
     }
 
     public void deleteQuietly(Path file) {

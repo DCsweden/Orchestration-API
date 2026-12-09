@@ -1,5 +1,6 @@
 package bio.cosy.featurecloud.orchestration.api.orchestration.volume;
 
+import bio.cosy.featurecloud.orchestration.docker.DockerVolumeType;
 import bio.cosy.featurecloud.orchestration.helper.ContainerNames;
 import bio.cosy.featurecloud.orchestration.service.DockerVolumeService;
 import com.github.dockerjava.api.command.CreateVolumeResponse;
@@ -47,12 +48,12 @@ public class VolumeServiceImpl implements VolumeService {
 
     @Override
     public Response uploadFilesIds(Long workflowId, Long workflowNodeId, FileUpload file, String fileName) {
-        return uploadFiles(ContainerNames.inputVolume(workflowId, workflowNodeId), file, fileName);
+        return uploadFiles(volumeServiceHelper.createWorkflowVolume(workflowId, workflowNodeId, DockerVolumeType.INPUT), file, fileName);
     }
 
     @Override
     public Response uploadFilesIdsConfig(Long workflowId, Long workflowNodeId, ConfigYMLDTO config) {
-        return uploadConfig(ContainerNames.inputVolume(workflowId, workflowNodeId), config);
+        return uploadConfig(volumeServiceHelper.createWorkflowVolume(workflowId, workflowNodeId, DockerVolumeType.INPUT), config);
     }
 
     @Override
@@ -137,8 +138,8 @@ public class VolumeServiceImpl implements VolumeService {
     public Response moveFilesToOutput(Long workflowId, Long workflowNodeId) {
         try {
             dockerVolumeService.moveDataFromInputToOutput(
-                    ContainerNames.inputVolume(workflowId, workflowNodeId),
-                    ContainerNames.outputVolume(workflowId, workflowNodeId));
+                    volumeServiceHelper.createWorkflowVolume(workflowId, workflowNodeId, DockerVolumeType.INPUT),
+                    volumeServiceHelper.createWorkflowVolume(workflowId, workflowNodeId, DockerVolumeType.OUTPUT));
         } catch (Exception e) {
             Log.errorf("Error moving files from input to output volume: %s", e.getMessage());
             throw new RuntimeException("Error moving files from input to output volume", e);
