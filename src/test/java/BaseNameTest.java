@@ -1,15 +1,15 @@
-import bio.cosy.featurecloud.orchestration.api.orchestration.container.StartAppDTO;
-import bio.cosy.featurecloud.orchestration.api.orchestration.container.StartPipelineDTO;
 import bio.cosy.featurecloud.orchestration.api.orchestration.workflow.StartWorkflowNodeDTO;
 import bio.cosy.featurecloud.orchestration.api.orchestration.workflow.actions.WorkflowNodeInputActionDTO;
 import org.junit.jupiter.api.Test;
 import io.quarkus.test.junit.QuarkusTest;
 import bio.cosy.featurecloud.orchestration.docker.DockerLabels;
 import bio.cosy.featurecloud.orchestration.docker.LabelsHelper;
+import bio.cosy.featurecloud.orchestration.helper.ContainerNames;
 import bio.cosy.featurecloud.orchestration.helper.NamingService;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 @QuarkusTest
 class BaseNameTest {
@@ -37,13 +37,12 @@ class BaseNameTest {
 
     @Test
     void sharesTheNamespaceAcrossDtoTypes() {
-        String prefix = workflowNode(1L).getNetworkHash();
+        String prefix = NamingService.getSystemName().replaceAll("_", "-");
 
-        assertEquals(NamingService.getSystemName(), prefix);
-        assertEquals(prefix, LabelsHelper.createLabels().get(DockerLabels.SYSTEM_NAME.toString()));
-        assertEquals(prefix, new StartAppDTO().getNetworkHash());
-        assertEquals(prefix, new StartPipelineDTO().getNetworkHash());
-        assertEquals(prefix, new WorkflowNodeInputActionDTO().getNetworkHash());
+        assertEquals(NamingService.getSystemName(), LabelsHelper.createLabels().get(DockerLabels.SYSTEM_NAME.toString()));
+        assertTrue(workflowNode(1L).getContainerName().startsWith(prefix));
+        assertTrue(ContainerNames.appContainer(1L, 2L).startsWith(prefix));
+        assertTrue(ContainerNames.pipelineContainer(3L).startsWith(prefix));
     }
 
     private StartWorkflowNodeDTO workflowNode(long nodeId) {

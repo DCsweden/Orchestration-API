@@ -13,7 +13,6 @@ import bio.cosy.featurecloud.orchestration.service.DockerNetworkService;
 import bio.cosy.featurecloud.orchestration.service.DockerPullService;
 import bio.cosy.featurecloud.orchestration.service.DockerVolumeService;
 import com.github.dockerjava.api.command.CreateContainerResponse;
-import com.github.dockerjava.api.command.InspectVolumeResponse;
 import io.quarkus.logging.Log;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
@@ -100,32 +99,24 @@ public class WorkflowNodeBO {
     }
 
     private void ensurePreviousVolumes(StartWorkflowNodeDTO createDTO) {
-
         for (WorkflowNodeInputActionDTO inputAction : createDTO.getInputs()) {
             ensurePreviousVolume(createDTO.getInputVolumeName(), inputAction, createDTO.getWorkflowId());
         }
     }
 
     private void ensurePreviousVolume(String newVolumeName, WorkflowNodeInputActionDTO prevInput, Long workflowId) {
-        Log.infof("Checking previous output volume %s for data migration to new input volume %s",
-                prevInput.getOutputVolumeName(workflowId), newVolumeName);
         String prevVolumeName = prevInput.getOutputVolumeName(workflowId);
-        InspectVolumeResponse volume = dockerVolumeService.getVolume(prevVolumeName);
-        if (volume == null) {
-            Log.warnf("Previous output volume %s not found for data migration", prevVolumeName);
+        try {
+            dockerVolumeService.getVolume(prevVolumeName);
+        } catch (com.github.dockerjava.api.exception.NotFoundException e) {
             throw new NotFoundException("Previous output volume not found: " + prevVolumeName);
         }
-
         try {
             Log.infof("Moving data from previous output volume %s to new input volume %s", prevVolumeName, newVolumeName);
             dockerVolumeService.moveFileToVolume(prevVolumeName, newVolumeName, prevInput.getOriginalFileName(), prevInput.getNewFileName());
         } catch (Exception e) {
             Log.errorf("Failed to move data between volumes: %s", e.getMessage());
             throw new BadRequestException(e.getMessage());
-        }
-        if (prevInput.isLastUsage()) {
-            //Log.infof("Removing previous output volume: %s", prevVolumeName);
-            //^dockerVolumeService.removeVolume(prevVolumeName);
         }
     }
 

@@ -1,6 +1,6 @@
 package bio.cosy.featurecloud.orchestration.api.orchestration.volume;
 
-import bio.cosy.featurecloud.orchestration.api.orchestration.workflow.StartWorkflowNodeDTO;
+import bio.cosy.featurecloud.orchestration.helper.ContainerNames;
 import bio.cosy.featurecloud.orchestration.service.DockerVolumeService;
 import com.github.dockerjava.api.command.CreateVolumeResponse;
 import com.github.dockerjava.api.command.InspectVolumeResponse;
@@ -44,21 +44,12 @@ public class VolumeServiceImpl implements VolumeService {
 
     @Override
     public Response uploadFilesIds(Long workflowId, Long workflowNodeId, FileUpload file, String fileName) {
-        StartWorkflowNodeDTO createDTO = new StartWorkflowNodeDTO();
-        createDTO.setWorkflowNodeId(workflowNodeId);
-        createDTO.setWorkflowId(workflowId);
-        String volumeName = createDTO.getInputVolumeName();
-        return uploadFiles(volumeName, file, fileName);
+        return uploadFiles(ContainerNames.inputVolume(workflowId, workflowNodeId), file, fileName);
     }
 
     @Override
     public Response uploadFilesIdsConfig(Long workflowId, Long workflowNodeId, ConfigYMLDTO config) {
-        StartWorkflowNodeDTO createDTO = new StartWorkflowNodeDTO();
-        createDTO.setWorkflowNodeId(workflowNodeId);
-        createDTO.setWorkflowId(workflowId);
-
-        String volumeName = createDTO.getInputVolumeName();
-        return uploadConfig(volumeName, config);
+        return uploadConfig(ContainerNames.inputVolume(workflowId, workflowNodeId), config);
     }
 
     @Override
@@ -159,37 +150,24 @@ public class VolumeServiceImpl implements VolumeService {
 
     @Override
     public Response downloadFilesIds(Long workflowId, Long workflowNodeId) {
-        StartWorkflowNodeDTO createDTO = new StartWorkflowNodeDTO();
-        createDTO.setWorkflowNodeId(workflowNodeId);
-        createDTO.setWorkflowId(workflowId);
-        String volumeName = createDTO.getOutputVolumeName();
+        String volumeName = ContainerNames.outputVolume(workflowId, workflowNodeId);
         Log.infof("Resolving output volume: workflowId=%d executionOrder=%d volume=%s", workflowId, workflowNodeId, volumeName);
         return downloadFiles(volumeName);
     }
 
     @Override
     public Response moveFilesToOutput(Long workflowId, Long workflowNodeId) {
-        StartWorkflowNodeDTO createDTO = new StartWorkflowNodeDTO();
-        createDTO.setWorkflowNodeId(workflowNodeId);
-        createDTO.setWorkflowId(workflowId);
-        String outputVolume = createDTO.getOutputVolumeName();
-        String inputVolume = createDTO.getInputVolumeName();
-
         try {
-            dockerVolumeService.moveDataFromInputToOutput(inputVolume, outputVolume);
+            dockerVolumeService.moveDataFromInputToOutput(
+                    ContainerNames.inputVolume(workflowId, workflowNodeId),
+                    ContainerNames.outputVolume(workflowId, workflowNodeId));
         } catch (Exception e) {
             Log.errorf("Error moving files from input to output volume: %s", e.getMessage());
             throw new RuntimeException("Error moving files from input to output volume", e);
         }
-
         return Response.ok().build();
     }
 
-
-    @Override
-    public Response volumeSize(String name) {
-        return null;
-    }
 
     @Override
     public Response removeVolume(String name) {
