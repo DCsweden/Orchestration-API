@@ -1,5 +1,6 @@
 package bio.cosy.featurecloud.orchestration.api.orchestration.container;
 
+import io.quarkus.logging.Log;
 import bio.cosy.featurecloud.orchestration.api.logging.ContainerLogAO;
 import bio.cosy.featurecloud.orchestration.api.logging.ContainerLogDTO;
 import bio.cosy.featurecloud.orchestration.config.ContainerConfig;
@@ -39,6 +40,9 @@ public class ContainerServiceImpl implements ContainerService {
     ContainerPipelineBO pipelineBO;
 
     @Inject
+    ContainerLifecycleBO containerLifecycleBO;
+
+    @Inject
     ContainerLogAO containerLogAO;
 
     @Inject
@@ -59,7 +63,7 @@ public class ContainerServiceImpl implements ContainerService {
 
     @Override
     public List<AppInstance> list() {
-        return appExecutionService.showRunning();
+        return appExecutionService.listOwned();
     }
 
     @Override
@@ -146,18 +150,20 @@ public class ContainerServiceImpl implements ContainerService {
     @Override
     public Response cleanupWorkflow(String containerId, boolean cleanup) {
         try {
-            appBO.stopContainer(containerId, cleanup);
+            containerLifecycleBO.stopContainer(containerId, cleanup);
             return Response.ok().build();
         } catch (NotFoundException e) {
             return Response.ok().build();
         } catch (Exception e) {
-            return Response.status(Response.Status.BAD_REQUEST).entity(e.getMessage()).build();
+            Log.errorf(e, "Error stopping container %s", containerId);
+            return Response.status(Response.Status.BAD_REQUEST)
+                    .entity("Could not stop the container, details are in the orch-api log").build();
         }
     }
 
     @Override
     public List<AppInstance> listFeatureCloud() {
-        return appExecutionService.showFeatureCloudContainers();
+        return appExecutionService.listOwned();
     }
 
     @Override
@@ -166,7 +172,9 @@ public class ContainerServiceImpl implements ContainerService {
             appBO.stopContainers(containerIds, cleanup);
             return Response.ok().build();
         } catch (Exception e) {
-            return Response.status(Response.Status.BAD_REQUEST).entity(e.getMessage()).build();
+            Log.errorf(e, "Error stopping containers %s", containerIds);
+            return Response.status(Response.Status.BAD_REQUEST)
+                    .entity("Could not stop the containers, details are in the orch-api log").build();
         }
     }
 }

@@ -3,9 +3,12 @@ import bio.cosy.featurecloud.orchestration.api.orchestration.workflow.StartWorkf
 import bio.cosy.featurecloud.orchestration.docker.LabelsHelper;
 import bio.cosy.featurecloud.orchestration.service.DockerCleanupService;
 import bio.cosy.featurecloud.orchestration.service.DockerVolumeService;
+import com.github.dockerjava.api.DockerClient;
+import com.github.dockerjava.api.exception.NotFoundException;
 import io.quarkus.test.common.http.TestHTTPEndpoint;
 import io.quarkus.test.junit.QuarkusTest;
 import io.restassured.http.ContentType;
+import jakarta.inject.Inject;
 import jakarta.ws.rs.core.MediaType;
 import org.junit.jupiter.api.MethodOrderer;
 import org.junit.jupiter.api.Order;
@@ -13,23 +16,20 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.TestMethodOrder;
 import org.junit.jupiter.api.io.TempDir;
 
+import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.List;
-import java.util.Map;
-import java.util.UUID;
-import com.github.dockerjava.api.DockerClient;
-import com.github.dockerjava.api.exception.NotFoundException;
-import jakarta.inject.Inject;
+import java.nio.file.Paths;
+import java.util.*;
+import java.util.zip.ZipEntry;
+import java.util.zip.ZipInputStream;
 
 import static io.restassured.RestAssured.given;
 import static io.restassured.RestAssured.withArgs;
 import static org.hamcrest.CoreMatchers.notNullValue;
 import static org.hamcrest.Matchers.*;
-import static org.junit.jupiter.api.Assertions.assertNotNull;
-import static org.junit.jupiter.api.Assertions.assertThrows;
-import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.*;
 
 @QuarkusTest
 @TestMethodOrder(MethodOrderer.OrderAnnotation.class)
@@ -110,18 +110,17 @@ public class VolumeServiceTest {
                 .body("Name", equalTo(VOLUME_NAME));
     }
 
-    //TODO
-    /*
     @Test
     @Order(6)
-    public void volumeSizeInitiallyZero() {
+    public void uploadConfigToVolume() {
         given()
-                .when().get("{name}/size", VOLUME_NAME)
+                .contentType(ContentType.JSON)
+                .body(Map.of("content", "rounds: 1", "fileName", "config", "fileType", ".yml"))
+                .when().post("{name}/config/upload", VOLUME_NAME)
                 .then()
-                .statusCode(200)
-                .body(notNullValue())
-                .body(startsWith("0"));
-    }*/
+                .statusCode(204)
+                .body(emptyString());
+    }
 
     @Test
     @Order(7)
@@ -134,18 +133,42 @@ public class VolumeServiceTest {
                 .contentType(MediaType.MULTIPART_FORM_DATA)
                 .when().post("{name}/upload", VOLUME_NAME)
                 .then()
-                .statusCode(anyOf(is(200), is(204)));
+                .statusCode(204)
+                .body(emptyString());
+    }
+
+    @Test
+    public void failedUploadDoesNotEchoTheRequest(@TempDir Path tempDir) throws IOException {
+        Path file = tempDir.resolve("hello.txt");
+        Files.writeString(file, "Hello Volume!");
+
+        given()
+                .multiPart("file", file.toFile())
+                .contentType(MediaType.MULTIPART_FORM_DATA)
+                .when().post("{name}/upload", "bad<script>alert(1)</script>")
+                .then()
+                .statusCode(400)
+                .body(emptyString());
     }
 
     @Test
     @Order(8)
-    public void downloadFilesFromVolume() {
-        given()
+    public void downloadFilesFromVolume() throws IOException {
+        byte[] zip = given()
                 .when().get("{name}/download", VOLUME_NAME)
                 .then()
                 .statusCode(200)
                 .contentType("application/zip")
-                .body(notNullValue());
+                .extract().asByteArray();
+
+        Set<String> names = new HashSet<>();
+        try (ZipInputStream zis = new ZipInputStream(new ByteArrayInputStream(zip))) {
+            for (ZipEntry entry = zis.getNextEntry(); entry != null; entry = zis.getNextEntry()) {
+                names.add(Paths.get(entry.getName()).getFileName().toString());
+            }
+        }
+        org.junit.jupiter.api.Assertions.assertTrue(names.containsAll(Set.of("hello.txt", "config.yml")),
+                "Download should contain the uploaded file and config, got " + names);
     }
 
     @Test

@@ -96,17 +96,17 @@ Tools are third-party code and need neither.
 
 ### Cleanup
 
-`cleanupContainer(id, removeContainer, removeVolumes, removeDedicatedNetwork)`
-follows `DockerCleanupService.cleanupContainer`: a run that isn't labelled
-with this deployment's `container.name` is left alone; otherwise the Job is
-always suspended (which stops its Pod), and then, as asked, the NetworkPolicy,
-the Job (background deletion, so its Pod and Service go too) and the PVCs it
-mounted are deleted. `cleanupWorkflow` also deletes PVCs labelled with the
+`cleanupContainer(id, removeVolumes)` follows
+`DockerCleanupService.cleanupContainer`: a run that isn't labelled with this
+deployment's `container.name` is left alone; otherwise the Job is suspended
+(which stops its Pod), its NetworkPolicy and the Job are deleted (background
+deletion, so its Pod and Service go too), and, when asked, the PVCs it
+mounted. `cleanupWorkflow` also deletes PVCs labelled with the
 workflow that no Job mounts any more, e.g. from a run that failed to start.
 
 Inputs are uploaded before the run starts, so the upload creates the input
 volume itself, with the workflow labels (`VolumeExecutionService.ensureVolume`,
-as upstream 8573578 does on Docker); otherwise `cleanupWorkflow` would miss it
+on both backends); otherwise `cleanupWorkflow` would miss it
 and the uploaded data would stay. Volumes that were left behind before this
 carry no workflow label and must be removed once by hand.
 

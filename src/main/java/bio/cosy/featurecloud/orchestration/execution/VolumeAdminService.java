@@ -38,13 +38,6 @@ public interface VolumeAdminService {
 
     void moveDataFromInputToOutput(String inputVolumeName, String outputVolumeName);
 
-    /**
-     * Best-effort — returns null when the backend can't report size
-     * cheaply (matches today's Docker behavior: VolumeServiceImpl.volumeSize
-     * already returns null unconditionally, this isn't a regression).
-     */
-    Long volumeSize(String name);
-
     void removeVolume(String name);
 
     void removeAllVolumes();

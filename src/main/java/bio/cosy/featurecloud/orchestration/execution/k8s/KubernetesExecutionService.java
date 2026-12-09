@@ -178,7 +178,7 @@ public class KubernetesExecutionService implements AppExecutionService {
     // ------------------------------------------------------------------
 
     @Override
-    public AppRun startApplication(StartWorkflowNodeDTO dto, String inputVolumeName, String outputVolumeName, boolean autokill) {
+    public AppRun startApplication(StartWorkflowNodeDTO dto, String inputVolumeName, String outputVolumeName) {
         Log.infof("[k8s] Creating Job for node %d in workflow %d", dto.getWorkflowNodeId(), dto.getWorkflowId());
 
         ensureExternalSourceSupported(dto.getExternalSource());
@@ -225,7 +225,8 @@ public class KubernetesExecutionService implements AppExecutionService {
 
         boolean needsInternetAccess = Boolean.TRUE.equals(dto.getNeedsInternetAccess());
         boolean needsFederatedLearningAccess = Boolean.TRUE.equals(dto.getNeedsFederatedLearningAccess());
-        return createJob(dto.getContainerName(), dto.getAppImage(), dto.getEnvironments(), labels, volumes, mounts, autokill,
+        // Not removed when it finishes: a later node may still need its output, as on Docker.
+        return createJob(dto.getContainerName(), dto.getAppImage(), dto.getEnvironments(), labels, volumes, mounts, false,
                 needsInternetAccess, needsFederatedLearningAccess);
     }
 
@@ -664,12 +665,7 @@ public class KubernetesExecutionService implements AppExecutionService {
     // ------------------------------------------------------------------
 
     @Override
-    public List<AppInstance> showRunning() {
-        return jobsByLabels(LabelsHelper.createLabels());
-    }
-
-    @Override
-    public List<AppInstance> showFeatureCloudContainers() {
+    public List<AppInstance> listOwned() {
         return jobsByLabels(LabelsHelper.createLabels());
     }
 
@@ -698,16 +694,11 @@ public class KubernetesExecutionService implements AppExecutionService {
     // ------------------------------------------------------------------
 
     @Override
-    public void cleanupContainer(String id, boolean removeContainer, boolean removeVolumes, boolean removeDedicatedNetwork) {
-        if (removeVolumes && !removeContainer) {
-            Log.warn("[k8s] Removing volumes without removing the Job may fail: a Pod can still hold them.");
-        }
+    public void cleanupContainer(String id, boolean removeVolumes) {
         Job job = client.batch().v1().jobs().inNamespace(namespace()).withName(id).get();
         if (job == null) {
             Log.warnf("[k8s] Skipping cleanup: Job %s system_name=%s is already removed", id, NamingService.getSystemName());
-            if (removeDedicatedNetwork) {
-                removeNetworkPolicy(id);
-            }
+            removeNetworkPolicy(id);
             return;
         }
         Map<String, String> labels = job.getMetadata().getLabels();
@@ -716,17 +707,12 @@ public class KubernetesExecutionService implements AppExecutionService {
                     NamingService.getSystemName(), labels == null ? null : labels.get(DockerLabels.SYSTEM_NAME.toString()));
             return;
         }
-        Log.infof("[k8s] Cleaning up Job %s (removeContainer=%s, removeVolumes=%s, removeDedicatedNetwork=%s)",
-                id, removeContainer, removeVolumes, removeDedicatedNetwork);
+        Log.infof("[k8s] Cleaning up Job %s (removeVolumes=%s)", id, removeVolumes);
 
-        // Always stopped, as on Docker. A suspended Job keeps its record and
-        // logs; deleting it is what removeContainer means.
+        // Stopped first, as on Docker, then its policy while the Job can still be inspected.
         stopContainer(id);
-
-        if (removeDedicatedNetwork) {
-            removeNetworkPolicy(id);
-        }
-        if (removeContainer && !removeApplication(id)) {
+        removeNetworkPolicy(id);
+        if (!removeApplication(id)) {
             throw new IllegalStateException("Failed to remove Job " + id
                     + " for system_name=" + NamingService.getSystemName() + "; retaining its volumes");
         }
@@ -742,7 +728,7 @@ public class KubernetesExecutionService implements AppExecutionService {
     public void cleanupWorkflow(Long workflowId) {
         Map<String, String> labels = LabelsHelper.createLabelsWorkflow(workflowId);
         for (Job job : jobsWithLabels(labels)) {
-            cleanupContainer(job.getMetadata().getName(), true, true, true);
+            cleanupContainer(job.getMetadata().getName(), true);
         }
         // Unlike Docker's, this also removes volumes no Job mounts any more,
         // e.g. from a run that failed to start after its volumes were
@@ -755,7 +741,7 @@ public class KubernetesExecutionService implements AppExecutionService {
     @Override
     public void cleanupWorkflowNode(Long workflowNodeId) {
         for (Job job : jobsWithLabels(LabelsHelper.createLabelsForWorkflowNode(workflowNodeId))) {
-            cleanupContainer(job.getMetadata().getName(), true, false, true);
+            cleanupContainer(job.getMetadata().getName(), false);
         }
     }
 

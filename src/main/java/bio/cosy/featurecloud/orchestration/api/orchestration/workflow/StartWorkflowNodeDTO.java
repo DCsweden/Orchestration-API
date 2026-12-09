@@ -1,7 +1,7 @@
 package bio.cosy.featurecloud.orchestration.api.orchestration.workflow;
 
 import bio.cosy.featurecloud.orchestration.api.orchestration.workflow.actions.WorkflowNodeInputActionDTO;
-import bio.cosy.featurecloud.orchestration.helper.BaseName;
+import bio.cosy.featurecloud.orchestration.helper.ContainerNames;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import lombok.Data;
@@ -10,7 +10,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 @Data
-public class StartWorkflowNodeDTO implements BaseName {
+public class StartWorkflowNodeDTO {
 
     @NotNull(message = "workflowNodeId cannot be null")
     private Long workflowNodeId;
@@ -38,22 +38,16 @@ public class StartWorkflowNodeDTO implements BaseName {
     // container of an external database joined to the app's network
     private String externalSource;
 
-    public String getBasename() {
-        return getWorkflowContainerName(workflowId, workflowNodeId);
-    }
-
     public String getContainerName() {
-        String name = getBasename();
-        name = name.replaceAll("_", "-");
-        return name;
+        return ContainerNames.workflowNodeContainer(workflowId, workflowNodeId);
     }
 
     public String getInputVolumeName() {
-        return createInputVolumeName(getContainerName());
+        return ContainerNames.inputVolume(workflowId, workflowNodeId);
     }
 
     public String getOutputVolumeName() {
-        return createOutputVolumeName(getContainerName());
+        return ContainerNames.outputVolume(workflowId, workflowNodeId);
     }
 
 

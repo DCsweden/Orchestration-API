@@ -7,18 +7,23 @@ import io.quarkus.logging.Log;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
 
+import java.io.IOException;
 import java.lang.management.ManagementFactory;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.TimeUnit;
 import java.util.stream.Stream;
 
 @ApplicationScoped
 public class SystemComputingInfoBO {
+
+    private static final long COMMAND_TIMEOUT_SECONDS = 5;
 
     @Inject
     DockerOrchestration dockerOrchestration;
@@ -52,13 +57,9 @@ public class SystemComputingInfoBO {
 
         try {
             if (os.contains("mac")) {
-                Process process = new ProcessBuilder("sysctl", "-n", "machdep.cpu.brand_string").start();
-                process.waitFor();
-                dto.setModelName(new String(process.getInputStream().readAllBytes(), StandardCharsets.UTF_8).trim());
+                dto.setModelName(runCommand("sysctl", "-n", "machdep.cpu.brand_string"));
             } else if (os.contains("win")) {
-                Process process = new ProcessBuilder("wmic", "cpu", "get", "name").start();
-                process.waitFor();
-                String output = new String(process.getInputStream().readAllBytes(), StandardCharsets.UTF_8).trim();
+                String output = runCommand("wmic", "cpu", "get", "name");
                 String[] lines = output.split("\n");
                 dto.setModelName(lines.length > 1 ? lines[1].trim() : output);
             } else {
@@ -160,16 +161,9 @@ public class SystemComputingInfoBO {
         List<GPUComputingInfoDTO> gpus = new ArrayList<>();
         try {
             String query = "index,name,driver_version,memory.total,memory.used,utilization.gpu,utilization.memory";
-            Process process = new ProcessBuilder(
-                    "nvidia-smi",
-                    "--query-gpu=" + query,
-                    "--format=csv,noheader"
-            ).start();
-            process.waitFor();
-
-            String output = new String(process.getInputStream().readAllBytes(), StandardCharsets.UTF_8).trim();
+            String output = runCommand("nvidia-smi", "--query-gpu=" + query, "--format=csv,noheader");
             if (output.isEmpty() || output.startsWith("NVIDIA-SMI has failed")) {
-                return gpus; // Returning empty array safely triggers your boolean logic
+                return gpus;
             }
 
             String[] lines = output.split("\n");
@@ -192,6 +186,23 @@ public class SystemComputingInfoBO {
             Log.error("Could not execute nvidia-smi: " + e.getMessage());
         }
         return gpus;
+    }
+
+    private String runCommand(String... command) throws IOException, InterruptedException {
+        Path output = Files.createTempFile("orch-command", ".out");
+        try {
+            Process process = new ProcessBuilder(command)
+                    .redirectOutput(output.toFile())
+                    .redirectError(ProcessBuilder.Redirect.DISCARD)
+                    .start();
+            if (!process.waitFor(COMMAND_TIMEOUT_SECONDS, TimeUnit.SECONDS)) {
+                process.destroyForcibly();
+                throw new IOException(command[0] + " timed out");
+            }
+            return Files.readString(output, StandardCharsets.UTF_8).trim();
+        } finally {
+            Files.deleteIfExists(output);
+        }
     }
 
     private double containerCpuCores(Statistics stats, int fallbackCores) {

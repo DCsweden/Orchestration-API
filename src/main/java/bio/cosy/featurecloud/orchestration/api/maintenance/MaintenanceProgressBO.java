@@ -95,7 +95,7 @@ public class MaintenanceProgressBO {
         try {
             return objectMapper.readValue(file.toFile(), UpgradeStateDTO.class);
         } catch (JacksonException e) {
-            throw new InternalServerErrorException("Could not read " + file + ": " + e.getMessage());
+            throw new InternalServerErrorException("Could not read the last upgrade state", e);
         }
     }
 
@@ -111,7 +111,7 @@ public class MaintenanceProgressBO {
                     .sorted(Comparator.comparing(BackupDTO::getCreatedAt, Comparator.nullsFirst(Comparator.<Date>naturalOrder())).reversed())
                     .toList();
         } catch (IOException e) {
-            throw new InternalServerErrorException("Could not read " + directory + ": " + e.getMessage());
+            throw new InternalServerErrorException("Could not list the backups", e);
         }
     }
 
@@ -127,7 +127,7 @@ public class MaintenanceProgressBO {
 
     private Optional<Container> findRunning() {
         return config.deploymentDir().flatMap(directory ->
-                dockerAppService.getByLabels(LabelsHelper.createLabelsForMaintenanceCheck(directory)));
+                dockerAppService.findByLabels(LabelsHelper.createLabelsForMaintenanceCheck(directory)));
     }
 
     private MaintenanceStatusDTO buildRunningStatus(MaintenanceMode mode, String message) {

@@ -39,7 +39,7 @@ public class DockerVolumeAdapter implements VolumeExecutionService {
     @Override
     public void copyBetweenVolumes(String sourceVolumeName, String sourceFileName, String destVolumeName, String destFileName) {
         try {
-            dockerVolumeService.moveFileToToAnotherContainer(sourceVolumeName, destVolumeName, sourceFileName, destFileName);
+            dockerVolumeService.moveFileToVolume(sourceVolumeName, destVolumeName, sourceFileName, destFileName);
         } catch (Exception e) {
             throw new jakarta.ws.rs.BadRequestException(e.getMessage(), e);
         }

@@ -1,24 +1,19 @@
 package bio.cosy.featurecloud.orchestration.api.orchestration.container;
 
-import bio.cosy.featurecloud.orchestration.config.ContainerConfig;
 import bio.cosy.featurecloud.orchestration.config.PipelineConfig;
 import bio.cosy.featurecloud.orchestration.docker.ContainerNetworkAccess;
+import bio.cosy.featurecloud.orchestration.docker.LabelsHelper;
 import bio.cosy.featurecloud.orchestration.service.*;
 import tools.jackson.databind.ObjectMapper;
 import com.github.dockerjava.api.command.CreateContainerResponse;
 import com.github.dockerjava.api.model.Container;
 import io.quarkus.logging.Log;
-import io.quarkus.runtime.ShutdownEvent;
 import jakarta.enterprise.context.ApplicationScoped;
-import jakarta.enterprise.event.Observes;
 import jakarta.inject.Inject;
 import jakarta.ws.rs.BadRequestException;
-import jakarta.ws.rs.NotFoundException;
 import tools.jackson.core.JacksonException;
 
 import java.util.Optional;
-import java.util.Set;
-import java.util.concurrent.ConcurrentHashMap;
 
 @ApplicationScoped
 public class ContainerPipelineBO {
@@ -33,7 +28,7 @@ public class ContainerPipelineBO {
     DockerNetworkService dockerNetworkService;
 
     @Inject
-    DockerCleanupService dockerCleanupService;
+    ContainerLifecycleBO containerLifecycleBO;
 
     @Inject
     PipelineConfig config;
@@ -41,44 +36,16 @@ public class ContainerPipelineBO {
     @Inject
     ObjectMapper objectMapper;
 
-    @Inject
-    ContainerConfig containerConfig;
-
-    private final Set<String> startedContainers = ConcurrentHashMap.newKeySet();
-
-
-    void onShutdown(@Observes ShutdownEvent ev) {
-        if (!containerConfig.autoStop()) {
-            Log.info("Auto-stop is disabled, skipping container shutdown");
-            return;
-        }
-        for (String container : startedContainers) {
-            try {
-                stopContainer(container, true);
-            } catch (NotFoundException e) {
-                Log.warnf("Container %s is already stopped or removed; skipping shutdown cleanup", container);
-            } catch (Exception e) {
-                Log.errorf(e, "Failed to stop container %s during shutdown", container);
-            }
-        }
-    }
 
     public CreateContainerResponse startPipeline(StartPipelineDTO createDTO) {
         Log.infof("Starting container process for pipeline ID: %d",
                 createDTO.getPipelineId());
         enrichConfig(createDTO);
         createDTO.setAppImage(pipelineImage(createDTO.getAppImage(), config.imagePrefix(), config.imageTag()));
-        ensureNotRunningAlready(createDTO);
-        try {
-            Log.infof("Loading pipeline image: %s", createDTO.getAppImage());
-            dockerPullService.loadPipelineImage(createDTO.getAppImage());
-        } catch (NotFoundException e) {
-            Log.errorf("Failed to load Docker image %s: %s", createDTO.getAppImage(), e.getMessage());
-            throw new NotFoundException(e.getMessage());
-        } catch (Exception e) {
-            Log.errorf("Failed to load Docker image %s: %s", createDTO.getAppImage(), e.getMessage());
-            throw new IllegalStateException("Failed to pull Docker image " + createDTO.getAppImage() + ": " + e.getMessage(), e);
-        }
+        containerLifecycleBO.removeLeftovers(
+                dockerAppService.findByLabels(LabelsHelper.createLabelsForPipeline(createDTO.getPipelineId())).map(Container::getId),
+                createDTO.getContainerName());
+        dockerPullService.loadPipelineImage(createDTO.getAppImage());
 
         CreateContainerResponse response = dockerAppService.createPipeline(createDTO, config.hostRemove());
 
@@ -91,7 +58,7 @@ public class ContainerPipelineBO {
                     new ContainerNetworkAccess(true, false, false));
         }
 
-        startedContainers.add(response.getId());
+        containerLifecycleBO.track(response.getId());
         dockerAppService.startContainer(response.getId());
         Log.infof("Container started successfully with ID: %s", response.getId());
         return response;
@@ -143,42 +110,6 @@ public class ContainerPipelineBO {
 
     private void addOptionalEnv(StartPipelineDTO dto, String key, Optional<?> value) {
         value.ifPresent(v -> dto.addEnvironment(key + "=" + v));
-    }
-
-    public void forgetContainer(String containerId) {
-        startedContainers.remove(containerId);
-    }
-
-    private void ensureNotRunningAlready(StartPipelineDTO createDTO) {
-        Log.debugf("Checking if pipeline %d  already exists",
-                createDTO.getPipelineId());
-
-        Optional<Container> currentContainer = dockerAppService.getCurrentPipelineContainer(createDTO.getPipelineId());
-        Optional<Container> nameContainer = dockerAppService.getByName(createDTO.getContainerName());
-
-        if (currentContainer.isEmpty() && nameContainer.isEmpty()) {
-            Log.debug("No existing container found, proceeding with creation");
-            return;
-        }
-
-        if (currentContainer.isPresent()) {
-            dockerCleanupService.cleanupContainer(currentContainer.get().getId(), true, true, true);
-        }
-        if (nameContainer.isPresent()) {
-            dockerCleanupService.cleanupContainer(nameContainer.get().getId(), true, true, true);
-        }
-    }
-
-    public void stopContainer(String containerId, boolean hardCleanup) {
-        Log.debugf("Checking if container %s already run and if stop",
-                containerId);
-
-        Container container = dockerAppService.getById(containerId);
-        if (container == null) {
-            Log.warnf("Container with ID %s not found", containerId);
-            return;
-        }
-        dockerCleanupService.cleanupContainer(containerId, true, hardCleanup, true);
     }
 
     private String toJsonArray(Object value) {

@@ -1,6 +1,6 @@
 package bio.cosy.featurecloud.orchestration.events;
 
-import bio.cosy.featurecloud.orchestration.api.orchestration.container.ContainerPipelineBO;
+import bio.cosy.featurecloud.orchestration.api.orchestration.container.ContainerLifecycleBO;
 import bio.cosy.featurecloud.orchestration.api.orchestration.container.ContainerRunAO;
 import bio.cosy.featurecloud.orchestration.service.DockerCleanupService;
 import bio.cosy.featurecloud.orchestration.service.DockerNetworkService;
@@ -22,7 +22,7 @@ public class DockerEvents {
     DockerNetworkService dockerNetworkService;
 
     @Inject
-    ContainerPipelineBO pipelineBO;
+    ContainerLifecycleBO containerLifecycleBO;
 
     @Inject
     ContainerRunAO containerRunAO;
@@ -32,8 +32,8 @@ public class DockerEvents {
         containerRunAO.recordExit(event.getContainerId(), event.getExitCode());
         // Only pipelines are cleaned up here, app containers keep their volumes for the learning API
         if (event.isPipeline()) {
-            dockerCleanupService.cleanupContainer(event.getContainerId(), true, true, true);
-            pipelineBO.forgetContainer(event.getContainerId());
+            dockerCleanupService.cleanupContainer(event.getContainerId(), true);
+            containerLifecycleBO.forget(event.getContainerId());
         }
     }
 
@@ -41,6 +41,7 @@ public class DockerEvents {
     @ConsumeEvent(value = CONTAINER_DESTROYED, blocking = true, ordered = true)
     public void containerDestroyed(String containerId) {
         dockerNetworkService.removeDedicatedNetworksOf(containerId);
+        containerLifecycleBO.forget(containerId);
     }
 
 }

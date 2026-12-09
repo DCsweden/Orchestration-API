@@ -8,10 +8,10 @@ import org.eclipse.microprofile.config.inject.ConfigProperty;
 import org.eclipse.microprofile.health.HealthCheck;
 import org.eclipse.microprofile.health.HealthCheckResponse;
 import org.eclipse.microprofile.health.HealthCheckResponseBuilder;
-import org.eclipse.microprofile.health.Liveness;
+import org.eclipse.microprofile.health.Readiness;
 
 
-@Liveness
+@Readiness
 public class DockerHealthCheck implements HealthCheck {
 
     @Inject
@@ -34,7 +34,7 @@ public class DockerHealthCheck implements HealthCheck {
         }
         long start = System.nanoTime();
         try {
-            docker.pingCmd().exec(); // erreichbar?
+            docker.pingCmd().exec();
 
             Version version;
             try {

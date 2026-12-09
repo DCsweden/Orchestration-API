@@ -105,7 +105,7 @@ class KubernetesExecutionServiceTest {
     void cleanupRemovesTheRunItsPolicyAndItsVolumes() {
         createRun("run-1", SYSTEM, "run-1-volume-input", "run-1-volume-output");
 
-        service.cleanupContainer("run-1", true, true, true);
+        service.cleanupContainer("run-1", true);
 
         assertNull(client.batch().v1().jobs().inNamespace(NS).withName("run-1").get());
         assertNull(client.network().v1().networkPolicies().inNamespace(NS).withName("run-1").get());
@@ -114,14 +114,13 @@ class KubernetesExecutionServiceTest {
     }
 
     @Test
-    void softCleanupOnlyStopsTheRun() {
+    void cleanupWithoutVolumesKeepsTheOutputForTheNextNode() {
         createRun("run-2", SYSTEM, "run-2-volume-output");
 
-        service.cleanupContainer("run-2", false, false, false);
+        service.cleanupContainer("run-2", false);
 
-        Job job = client.batch().v1().jobs().inNamespace(NS).withName("run-2").get();
-        assertNotNull(job);
-        assertTrue(job.getSpec().getSuspend());
+        assertNull(client.batch().v1().jobs().inNamespace(NS).withName("run-2").get());
+        assertNull(client.network().v1().networkPolicies().inNamespace(NS).withName("run-2").get());
         assertNotNull(client.persistentVolumeClaims().inNamespace(NS).withName("run-2-volume-output").get());
     }
 
@@ -129,7 +128,7 @@ class KubernetesExecutionServiceTest {
     void runsOfAnotherDeploymentAreLeftAlone() {
         createRun("run-3", "someone-else", "run-3-volume-output");
 
-        service.cleanupContainer("run-3", true, true, true);
+        service.cleanupContainer("run-3", true);
 
         assertNotNull(client.batch().v1().jobs().inNamespace(NS).withName("run-3").get());
         assertNotNull(client.persistentVolumeClaims().inNamespace(NS).withName("run-3-volume-output").get());
@@ -153,7 +152,7 @@ class KubernetesExecutionServiceTest {
                 .withNewSpec().withNewPodSelector().endPodSelector().withPolicyTypes("Ingress", "Egress").endSpec()
                 .build()).create();
 
-        service.cleanupContainer("default-deny", true, true, true);
+        service.cleanupContainer("default-deny", true);
 
         assertNotNull(client.network().v1().networkPolicies().inNamespace(NS).withName("default-deny").get());
     }
@@ -163,7 +162,7 @@ class KubernetesExecutionServiceTest {
         createRun("run-gone", SYSTEM);
         client.batch().v1().jobs().inNamespace(NS).withName("run-gone").delete();
 
-        service.cleanupContainer("run-gone", true, true, true);
+        service.cleanupContainer("run-gone", true);
 
         assertNull(client.network().v1().networkPolicies().inNamespace(NS).withName("run-gone").get());
     }
@@ -203,7 +202,7 @@ class KubernetesExecutionServiceTest {
         dto.setExternalSource("db.example.org:5432");
 
         assertThrows(UnsupportedOperationException.class,
-                () -> service.startApplication(dto, "in-5-9", "out-5-9", false));
+                () -> service.startApplication(dto, "in-5-9", "out-5-9"));
         assertTrue(client.batch().v1().jobs().inNamespace(NS).list().getItems().isEmpty(), "no Job");
         assertTrue(client.persistentVolumeClaims().inNamespace(NS).list().getItems().isEmpty(), "no PVC");
     }

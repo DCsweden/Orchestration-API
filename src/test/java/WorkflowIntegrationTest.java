@@ -2,11 +2,15 @@ import bio.cosy.featurecloud.orchestration.api.orchestration.workflow.StartWorkf
 import bio.cosy.featurecloud.orchestration.api.orchestration.workflow.actions.WorkflowNodeInputActionDTO;
 import com.github.dockerjava.api.DockerClient;
 import com.github.dockerjava.api.async.ResultCallback;
+import bio.cosy.featurecloud.orchestration.docker.LabelsHelper;
 import com.github.dockerjava.api.command.CreateContainerResponse;
+import com.github.dockerjava.api.command.InspectVolumeResponse;
+import com.github.dockerjava.api.model.Container;
 import com.github.dockerjava.api.model.Frame;
 import io.quarkus.test.junit.QuarkusTest;
 import io.quarkus.test.common.QuarkusTestResource;
 import io.restassured.http.ContentType;
+import io.restassured.response.ValidatableResponse;
 import jakarta.inject.Inject;
 import jakarta.ws.rs.core.MediaType;
 import org.junit.jupiter.api.Assertions;
@@ -21,6 +25,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipInputStream;
 
@@ -151,12 +156,81 @@ public class WorkflowIntegrationTest {
                 .then()
                 .statusCode(anyOf(is(200), is(204)));
 
-        // 7. Verify no containers of this workflow are left
+        // 7. Verify no containers or volumes of this workflow are left
         given()
                 .when().get("/container/running")
                 .then()
                 .statusCode(200)
                 .body("findAll { it.Labels['featurecloud.workflow.id'] == '" + WORKFLOW_ID + "' }.size()", equalTo(0));
+        Assertions.assertTrue(workflowVolumes(WORKFLOW_ID).isEmpty(), "Workflow cleanup should remove its volumes");
+    }
+
+    @Test
+    public void missingInputFileFailsTheNextStep(@TempDir Path tempDir) throws IOException {
+        long workflowId = 501L;
+        try {
+            StartWorkflowNodeDTO first = getStartDTO(workflowId, 1L);
+            first.setIsFistNode(true);
+            startNode(first).statusCode(200);
+
+            Path file = tempDir.resolve("present.txt");
+            Files.writeString(file, "present");
+            given()
+                    .multiPart("file", file.toFile())
+                    .contentType(MediaType.MULTIPART_FORM_DATA)
+                    .when().post("/volume/workflow/{workflowId}/node/{workflowNodeId}/upload", workflowId, 1L)
+                    .then()
+                    .statusCode(204);
+            given()
+                    .when().put("/volume/workflow/{workflowId}/node/{workflowNodeId}/move-to-output", workflowId, 1L)
+                    .then()
+                    .statusCode(200);
+
+            StartWorkflowNodeDTO second = getStartDTO(workflowId, 2L);
+            second.setInputs(getActionDTOs(1L, true, "missing.txt"));
+            startNode(second).statusCode(400);
+
+            Assertions.assertTrue(workflowNodeContainers(workflowId, 2L).isEmpty(),
+                    "A step whose input could not be copied must not start");
+        } finally {
+            cleanupWorkflow(workflowId);
+        }
+    }
+
+    @Test
+    public void missingPreviousNodeVolumeReturnsNotFound() {
+        long workflowId = 502L;
+        try {
+            StartWorkflowNodeDTO step = getStartDTO(workflowId, 2L);
+            step.setInputs(getActionDTOs(7L, true, "anything.txt"));
+            startNode(step).statusCode(404);
+        } finally {
+            cleanupWorkflow(workflowId);
+        }
+    }
+
+    @Test
+    public void stepCleanupRemovesTheStepContainer() {
+        long workflowId = 503L;
+        try {
+            StartWorkflowNodeDTO step = getStartDTO(workflowId, 1L);
+            step.setIsFistNode(true);
+            step.addEnvironment("APP_ID=503001");
+            startNode(step).statusCode(200);
+            Assertions.assertEquals(1, workflowNodeContainers(workflowId, 1L).size());
+
+            given()
+                    .queryParam("cleanup", true)
+                    .queryParam("background", false)
+                    .when().delete("/container/workflow/step/{appId}", "503001")
+                    .then()
+                    .statusCode(200);
+
+            Assertions.assertTrue(workflowNodeContainers(workflowId, 1L).isEmpty(),
+                    "Step cleanup should remove the container labelled with its APP_ID");
+        } finally {
+            cleanupWorkflow(workflowId);
+        }
     }
 
     // Start a dumnmy workflow step with needsInternetAccess=false
@@ -210,11 +284,44 @@ public class WorkflowIntegrationTest {
 
 
     private StartWorkflowNodeDTO getStartDTO(Long workflowNodeId) {
+        return getStartDTO(WORKFLOW_ID, workflowNodeId);
+    }
+
+    private StartWorkflowNodeDTO getStartDTO(long workflowId, Long workflowNodeId) {
         StartWorkflowNodeDTO step = new StartWorkflowNodeDTO();
         step.setAppImage(TEST_IMAGE);
         step.setWorkflowNodeId(workflowNodeId);
-        step.setWorkflowId(WORKFLOW_ID);
+        step.setWorkflowId(workflowId);
         return step;
+    }
+
+    private ValidatableResponse startNode(StartWorkflowNodeDTO step) {
+        return given()
+                .contentType(ContentType.JSON)
+                .body(step)
+                .when().post("/container/workflow")
+                .then();
+    }
+
+    private void cleanupWorkflow(long workflowId) {
+        given()
+                .when().delete("/docker/workflow/{workflowId}/cleanup", workflowId)
+                .then()
+                .statusCode(200);
+    }
+
+    private List<Container> workflowNodeContainers(long workflowId, long workflowNodeId) {
+        return dockerClient.listContainersCmd()
+                .withShowAll(true)
+                .withLabelFilter(LabelsHelper.createLabelsForWorkflowNode(workflowId, workflowNodeId))
+                .exec();
+    }
+
+    private List<InspectVolumeResponse> workflowVolumes(long workflowId) {
+        return Objects.requireNonNullElse(dockerClient.listVolumesCmd()
+                .withFilter("label", LabelsHelper.toFilters(LabelsHelper.createLabelsWorkflow(workflowId)))
+                .exec()
+                .getVolumes(), List.of());
     }
 
     private void startStep(StartWorkflowNodeDTO step) {

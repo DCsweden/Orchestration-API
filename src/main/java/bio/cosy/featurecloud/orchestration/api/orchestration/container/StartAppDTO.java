@@ -1,6 +1,6 @@
 package bio.cosy.featurecloud.orchestration.api.orchestration.container;
 
-import bio.cosy.featurecloud.orchestration.helper.BaseName;
+import bio.cosy.featurecloud.orchestration.helper.ContainerNames;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import lombok.Data;
@@ -9,7 +9,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 @Data
-public class StartAppDTO implements BaseName {
+public class StartAppDTO {
 
     @NotNull(message = "identifier cannot be null")
     private Long identifier;
@@ -24,14 +24,8 @@ public class StartAppDTO implements BaseName {
     private Boolean needsHostAccess = false;
     private List<String> environments = new ArrayList<>();
 
-    public String getBasename() {
-        return getContainerName(groupId, identifier);
-    }
-
     public String getContainerName() {
-        String name = getBasename();
-        name = name.replaceAll("_", "-");
-        return name;
+        return ContainerNames.appContainer(groupId, identifier);
     }
 
     public void addEnvironment(String env) {

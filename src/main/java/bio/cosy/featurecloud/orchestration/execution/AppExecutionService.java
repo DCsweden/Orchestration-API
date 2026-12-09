@@ -31,25 +31,23 @@ public interface AppExecutionService {
     default void ensureImageAvailable(String image) {
     }
 
-    AppRun startApplication(StartWorkflowNodeDTO dto, String inputVolumeName, String outputVolumeName, boolean autokill);
+    AppRun startApplication(StartWorkflowNodeDTO dto, String inputVolumeName, String outputVolumeName);
 
     AppRun startApplication(StartAppDTO dto);
 
-    List<AppInstance> showRunning();
-
-    List<AppInstance> showFeatureCloudContainers();
+    /** Every run this deployment owns, running or not. */
+    List<AppInstance> listOwned();
 
     AppInstance getById(String id);
 
     List<AppInstance> getByStepLabel(String step);
 
     /**
-     * Stops a run and, as asked, removes it, its volumes and its own network
-     * isolation. Mirrors {@code DockerCleanupService.cleanupContainer}, which
-     * every caller used before this interface existed: the run is always
-     * stopped, and a run this deployment doesn't own is left alone.
+     * Stops and removes a run with its own network isolation, and its volumes
+     * when asked. Mirrors {@code DockerCleanupService.cleanupContainer}: a run
+     * this deployment doesn't own is left alone.
      */
-    void cleanupContainer(String id, boolean removeContainer, boolean removeVolumes, boolean removeDedicatedNetwork);
+    void cleanupContainer(String id, boolean removeVolumes);
 
     /** Removes every run of a workflow, with its volumes. */
     void cleanupWorkflow(Long workflowId);
@@ -75,10 +73,6 @@ public interface AppExecutionService {
     }
 
     /**
-     * Removes a locally cached image. Kubernetes nodes manage their own image
-     * cache, so the default is a no-op.
-     */
-    /**
      * Refuses, before any volume, run record or container exists, an external source this backend cannot
      * provide. Backends that support external sources accept everything here and check it in
      * {@link #connectExternalSource}.
@@ -97,6 +91,10 @@ public interface AppExecutionService {
         }
     }
 
+    /**
+     * Removes a locally cached image. Kubernetes nodes manage their own image
+     * cache, so the default is a no-op.
+     */
     default void removeImage(String name) {
     }
 

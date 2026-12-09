@@ -81,13 +81,6 @@ public class DockerVolumeAdminAdapter implements VolumeAdminService {
     }
 
     @Override
-    public Long volumeSize(String name) {
-        // Matches VolumeServiceImpl.volumeSize's existing (pre-this-change)
-        // behavior of returning null unconditionally — not a regression.
-        return null;
-    }
-
-    @Override
     public void removeVolume(String name) {
         dockerVolumeService.removeVolume(name);
     }

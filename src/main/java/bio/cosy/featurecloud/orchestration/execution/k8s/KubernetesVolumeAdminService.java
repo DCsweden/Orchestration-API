@@ -116,7 +116,7 @@ public class KubernetesVolumeAdminService implements VolumeAdminService {
                 try {
                     bytes = Quantity.getAmountInBytes(q).longValue();
                 } catch (Exception ignored) {
-                    // best-effort only, see VolumeAdminService#volumeSize javadoc
+                    // best-effort only: a PVC without a reported capacity lists without a size
                 }
             }
         }
@@ -382,16 +382,6 @@ public class KubernetesVolumeAdminService implements VolumeAdminService {
         } finally {
             client.batch().v1().jobs().inNamespace(namespace()).withName(jobName).delete();
         }
-    }
-
-    @Override
-    public Long volumeSize(String name) {
-        // Matches VolumeServiceImpl.volumeSize's existing (pre-this-change)
-        // Docker-path behavior of returning null unconditionally — the
-        // requested capacity is already surfaced via listVolumes/getVolume's
-        // sizeBytes field, which is a more meaningful number for a PVC than
-        // actual bytes used (which Kubernetes doesn't expose cheaply either).
-        return null;
     }
 
     @Override

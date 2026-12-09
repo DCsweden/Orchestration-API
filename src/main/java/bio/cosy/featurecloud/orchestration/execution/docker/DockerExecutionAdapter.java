@@ -3,6 +3,7 @@ package bio.cosy.featurecloud.orchestration.execution.docker;
 import bio.cosy.featurecloud.orchestration.api.orchestration.container.StartAppDTO;
 import bio.cosy.featurecloud.orchestration.api.orchestration.workflow.StartWorkflowNodeDTO;
 import bio.cosy.featurecloud.orchestration.docker.ContainerNetworkAccess;
+import bio.cosy.featurecloud.orchestration.docker.LabelsHelper;
 import bio.cosy.featurecloud.orchestration.execution.AppExecutionService;
 import bio.cosy.featurecloud.orchestration.execution.AppInstance;
 import bio.cosy.featurecloud.orchestration.execution.AppRun;
@@ -52,15 +53,7 @@ public class DockerExecutionAdapter implements AppExecutionService {
 
     @Override
     public void ensureImageAvailable(String image) {
-        try {
-            dockerPullService.loadApplicationImage(image);
-        } catch (RuntimeException e) {
-            throw e;
-        } catch (Exception e) {
-            // Callers turn this into a failed start, as they did when they
-            // called DockerPullService directly.
-            throw new IllegalStateException(e.getMessage(), e);
-        }
+        dockerPullService.loadApplicationImage(image);
     }
 
     private static AppRun toAppRun(CreateContainerResponse response) {
@@ -103,8 +96,8 @@ public class DockerExecutionAdapter implements AppExecutionService {
     }
 
     @Override
-    public AppRun startApplication(StartWorkflowNodeDTO dto, String inputVolumeName, String outputVolumeName, boolean autokill) {
-        return toAppRun(dockerAppService.startApplication(dto, inputVolumeName, outputVolumeName, autokill));
+    public AppRun startApplication(StartWorkflowNodeDTO dto, String inputVolumeName, String outputVolumeName) {
+        return toAppRun(dockerAppService.startApplication(dto, inputVolumeName, outputVolumeName));
     }
 
     @Override
@@ -113,13 +106,8 @@ public class DockerExecutionAdapter implements AppExecutionService {
     }
 
     @Override
-    public List<AppInstance> showRunning() {
-        return dockerAppService.showRunning().stream().map(DockerExecutionAdapter::toAppInstance).toList();
-    }
-
-    @Override
-    public List<AppInstance> showFeatureCloudContainers() {
-        return dockerAppService.showFeatureCloudContainers().stream().map(DockerExecutionAdapter::toAppInstance).toList();
+    public List<AppInstance> listOwned() {
+        return dockerAppService.listOwned().stream().map(DockerExecutionAdapter::toAppInstance).toList();
     }
 
     @Override
@@ -129,12 +117,12 @@ public class DockerExecutionAdapter implements AppExecutionService {
 
     @Override
     public List<AppInstance> getByStepLabel(String step) {
-        return dockerAppService.getByStepLabel(step).stream().map(DockerExecutionAdapter::toAppInstance).toList();
+        return dockerAppService.listByLabels(LabelsHelper.createLabelsForStepSearch(step)).stream().map(DockerExecutionAdapter::toAppInstance).toList();
     }
 
     @Override
-    public void cleanupContainer(String id, boolean removeContainer, boolean removeVolumes, boolean removeDedicatedNetwork) {
-        dockerCleanupService.cleanupContainer(id, removeContainer, removeVolumes, removeDedicatedNetwork);
+    public void cleanupContainer(String id, boolean removeVolumes) {
+        dockerCleanupService.cleanupContainer(id, removeVolumes);
     }
 
     @Override
@@ -169,17 +157,17 @@ public class DockerExecutionAdapter implements AppExecutionService {
 
     @Override
     public Optional<AppInstance> getCurrentContainer(Long id, Long groupId) {
-        return dockerAppService.getCurrentContainer(id, groupId).map(DockerExecutionAdapter::toAppInstance);
+        return dockerAppService.findByLabels(LabelsHelper.createGroupLabels(id, groupId)).map(DockerExecutionAdapter::toAppInstance);
     }
 
     @Override
     public Optional<AppInstance> getCurrentWorkflowNode(Long workflowId, Long workflowNodeId) {
-        return dockerAppService.getCurrentWorkflowNode(workflowId, workflowNodeId).map(DockerExecutionAdapter::toAppInstance);
+        return dockerAppService.findByLabels(LabelsHelper.createLabelsForWorkflowNode(workflowId, workflowNodeId)).map(DockerExecutionAdapter::toAppInstance);
     }
 
     @Override
     public Optional<AppInstance> getByName(String name) {
-        return dockerAppService.getByName(name).map(DockerExecutionAdapter::toAppInstance);
+        return dockerAppService.findOwnedByName(name).map(DockerExecutionAdapter::toAppInstance);
     }
 
     @Override

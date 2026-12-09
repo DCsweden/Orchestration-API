@@ -38,3 +38,8 @@ When updating this code, please:
 1. Document any changes made from the original source
 2. Test thoroughly with the current Docker version in use
 3. Update this README with relevant information about modifications
+
+## Changes from the original
+
+- Only the runtime part is kept: the producer, the `@NamedDockerClient` qualifier and the config mapping under `orch.docker`.
+- The build-time recorder, the factory and the client health check are removed; `health/DockerHealthCheck` covers the daemon.
