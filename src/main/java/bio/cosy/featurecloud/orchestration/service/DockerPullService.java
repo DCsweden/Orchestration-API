@@ -41,7 +41,23 @@ public class DockerPullService {
     @Inject
     ContainerConfig containerConfig;
 
-    public void loadApplicationImage(String imageName) throws Exception {
+    public void loadApplicationImage(String imageName) {
+        try {
+            loadAllowedApplicationImage(imageName);
+        } catch (Exception e) {
+            throw pullFailure(imageName, e);
+        }
+    }
+
+    public void loadPipelineImage(String imageName) {
+        try {
+            loadOwnImage(imageName, pipelineConfig.imagePrefix());
+        } catch (Exception e) {
+            throw pullFailure(imageName, e);
+        }
+    }
+
+    private void loadAllowedApplicationImage(String imageName) throws Exception {
         if (isRegistryOf(imageName, "private")) {
             loadApplicationImage(imageName, dockerClientPrivate, "private");
         } else if (isRegistryOf(imageName, "ghcr") && containerConfig.runtimeImages().stream()
@@ -56,10 +72,6 @@ public class DockerPullService {
             Log.errorf("Docker image %s is not from an allowed registry", imageName);
             throw new ForbiddenException("Docker image registry not allowed: " + imageName);
         }
-    }
-
-    public void loadPipelineImage(String imageName) throws Exception {
-        loadOwnImage(imageName, pipelineConfig.imagePrefix());
     }
 
     // the image of flnet; a refusal or a missing image stays as it is, any other failure is a server error
@@ -150,5 +162,15 @@ public class DockerPullService {
         } catch (NotFoundException e) {
             return false;
         }
+    }
+
+    private RuntimeException pullFailure(String imageName, Exception e) {
+        if (e instanceof WebApplicationException refusal) {
+            return refusal;
+        }
+        if (e instanceof NotFoundException) {
+            return new NotFoundException(e.getMessage(), e);
+        }
+        return new IllegalStateException("Failed to pull Docker image " + imageName + ": " + e.getMessage(), e);
     }
 }

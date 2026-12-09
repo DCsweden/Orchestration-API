@@ -36,6 +36,9 @@ public class ContainerServiceImpl implements ContainerService {
     ContainerPipelineBO pipelineBO;
 
     @Inject
+    ContainerLifecycleBO containerLifecycleBO;
+
+    @Inject
     ContainerLogAO containerLogAO;
 
     @Inject
@@ -143,7 +146,7 @@ public class ContainerServiceImpl implements ContainerService {
     @Override
     public Response cleanupWorkflow(String containerId, boolean cleanup) {
         try {
-            appBO.stopContainer(containerId, cleanup);
+            containerLifecycleBO.stopContainer(containerId, cleanup);
             return Response.ok().build();
         } catch (NotFoundException e) {
             return Response.ok().build();

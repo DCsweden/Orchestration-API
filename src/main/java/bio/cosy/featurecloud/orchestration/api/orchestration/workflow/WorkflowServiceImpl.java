@@ -1,5 +1,6 @@
 package bio.cosy.featurecloud.orchestration.api.orchestration.workflow;
 
+import bio.cosy.featurecloud.orchestration.api.orchestration.container.ContainerLifecycleBO;
 import bio.cosy.featurecloud.orchestration.config.ContainerConfig;
 import bio.cosy.featurecloud.orchestration.docker.DockerVolumeType;
 import bio.cosy.featurecloud.orchestration.helper.ContainerNetworkEnv;
@@ -20,6 +21,9 @@ public class WorkflowServiceImpl implements WorkflowService {
 
     @Inject
     WorkflowNodeBO workflowNodeBO;
+
+    @Inject
+    ContainerLifecycleBO containerLifecycleBO;
 
     @Inject
     HttpServerRequest request;
@@ -57,7 +61,7 @@ public class WorkflowServiceImpl implements WorkflowService {
         try {
             if (runInBackground) {
                 Uni.createFrom().voidItem()
-                        .invoke(() -> workflowNodeBO.stopContainer(containerId, cleanup))
+                        .invoke(() -> containerLifecycleBO.stopContainer(containerId, cleanup))
                         .runSubscriptionOn(Infrastructure.getDefaultWorkerPool())
                         .subscribe().with(
                                 ignored -> {
@@ -66,7 +70,7 @@ public class WorkflowServiceImpl implements WorkflowService {
                         );
                 return Response.accepted().build();
             }
-            workflowNodeBO.stopContainer(containerId, cleanup);
+            containerLifecycleBO.stopContainer(containerId, cleanup);
         } catch (Exception e) {
             Log.error("Cleanup workflow failed", e);
         }
