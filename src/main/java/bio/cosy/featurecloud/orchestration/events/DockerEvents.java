@@ -32,7 +32,7 @@ public class DockerEvents {
         containerRunAO.recordExit(event.getContainerId(), event.getExitCode());
         // Only pipelines are cleaned up here, app containers keep their volumes for the learning API
         if (event.isPipeline()) {
-            dockerCleanupService.cleanupContainer(event.getContainerId(), true, true, true);
+            dockerCleanupService.cleanupContainer(event.getContainerId(), true);
             containerLifecycleBO.forget(event.getContainerId());
         }
     }

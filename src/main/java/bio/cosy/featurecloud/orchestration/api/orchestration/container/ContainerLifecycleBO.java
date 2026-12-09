@@ -68,7 +68,7 @@ public class ContainerLifecycleBO {
                 .distinct()
                 .forEach(containerId -> {
                     Log.infof("Removing leftover container %s (name %s)", containerId, containerName);
-                    dockerCleanupService.cleanupContainer(containerId, true, true, true);
+                    dockerCleanupService.cleanupContainer(containerId, true);
                 });
     }
 
@@ -92,7 +92,7 @@ public class ContainerLifecycleBO {
     }
 
     public void stopContainer(String containerId, boolean removeVolumes) {
-        dockerCleanupService.cleanupContainer(containerId, true, removeVolumes, true);
+        dockerCleanupService.cleanupContainer(containerId, removeVolumes);
         forget(containerId);
     }
 

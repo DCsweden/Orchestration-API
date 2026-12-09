@@ -284,14 +284,4 @@ public class DockerAppService {
             }
         });
     }
-
-    public Boolean isRunning(String containerId) {
-        try {
-            Container container = getById(containerId);
-            return container.getState().equalsIgnoreCase("running");
-        } catch (NotFoundException e) {
-            Log.warnf("Container with ID %s not found", containerId);
-            return false;
-        }
-    }
 }
