@@ -190,7 +190,7 @@ public class VolumeServiceTest {
                     .multiPart("file", file.toFile())
                     .contentType(MediaType.MULTIPART_FORM_DATA)
                     .when().post("workflow/{workflowId}/node/{nodeId}/upload", node.getWorkflowId(), node.getWorkflowNodeId())
-                    .then().statusCode(200);
+                    .then().statusCode(204);
             assertRemovedByWorkflowCleanup(node, node.getInputVolumeName());
         } finally {
             removeTestVolumes(node.getInputVolumeName());
@@ -205,7 +205,7 @@ public class VolumeServiceTest {
                     .contentType(ContentType.JSON)
                     .body(Map.of("content", "key: value"))
                     .when().post("workflow/{workflowId}/node/{nodeId}/upload/config", node.getWorkflowId(), node.getWorkflowNodeId())
-                    .then().statusCode(200);
+                    .then().statusCode(204);
             assertRemovedByWorkflowCleanup(node, node.getInputVolumeName());
         } finally {
             removeTestVolumes(node.getInputVolumeName());
@@ -236,7 +236,7 @@ public class VolumeServiceTest {
                     .multiPart("file", file.toFile())
                     .contentType(MediaType.MULTIPART_FORM_DATA)
                     .when().post("{name}/upload", volume)
-                    .then().statusCode(200);
+                    .then().statusCode(204);
             assertTrue(LabelsHelper.isOwned(dockerClient.inspectVolumeCmd(volume).exec().getLabels()));
             volumeService.removeVolume(volume);
             assertThrows(NotFoundException.class, () -> dockerClient.inspectVolumeCmd(volume).exec());

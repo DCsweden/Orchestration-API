@@ -2,7 +2,6 @@ package bio.cosy.featurecloud.orchestration.api.orchestration.volume;
 
 import bio.cosy.featurecloud.orchestration.docker.DockerVolumeType;
 import bio.cosy.featurecloud.orchestration.execution.VolumeAdminService;
-import bio.cosy.featurecloud.orchestration.execution.VolumeExecutionService;
 import bio.cosy.featurecloud.orchestration.helper.ContainerNames;
 import com.github.dockerjava.api.exception.NotFoundException;
 import io.quarkus.logging.Log;
@@ -27,9 +26,6 @@ public class VolumeServiceImpl implements VolumeService {
     VolumeAdminService volumeAdminService;
 
     @Inject
-    VolumeExecutionService volumeExecutionService;
-
-    @Inject
     VolumeServiceHelper volumeServiceHelper;
 
     @Override
@@ -50,18 +46,12 @@ public class VolumeServiceImpl implements VolumeService {
 
     @Override
     public Response uploadFilesIds(Long workflowId, Long workflowNodeId, FileUpload file, String fileName) {
-        String volumeName = ContainerNames.inputVolume(workflowId, workflowNodeId);
-        // Inputs are uploaded before the node starts. Without the workflow labels, the workflow cleanup
-        // would not find the volume, and labels cannot be added to an existing volume.
-        volumeExecutionService.ensureVolume(workflowId, DockerVolumeType.INPUT, volumeName);
-        return uploadFiles(volumeName, file, fileName);
+        return uploadFiles(volumeServiceHelper.createWorkflowVolume(workflowId, workflowNodeId, DockerVolumeType.INPUT), file, fileName);
     }
 
     @Override
     public Response uploadFilesIdsConfig(Long workflowId, Long workflowNodeId, ConfigYMLDTO config) {
-        String volumeName = ContainerNames.inputVolume(workflowId, workflowNodeId);
-        volumeExecutionService.ensureVolume(workflowId, DockerVolumeType.INPUT, volumeName);
-        return uploadConfig(volumeName, config);
+        return uploadConfig(volumeServiceHelper.createWorkflowVolume(workflowId, workflowNodeId, DockerVolumeType.INPUT), config);
     }
 
     @Override
@@ -141,11 +131,9 @@ public class VolumeServiceImpl implements VolumeService {
     @Override
     public Response moveFilesToOutput(Long workflowId, Long workflowNodeId) {
         try {
-            String inputVolume = ContainerNames.inputVolume(workflowId, workflowNodeId);
-            String outputVolume = ContainerNames.outputVolume(workflowId, workflowNodeId);
-            volumeExecutionService.ensureVolume(workflowId, DockerVolumeType.INPUT, inputVolume);
-            volumeExecutionService.ensureVolume(workflowId, DockerVolumeType.OUTPUT, outputVolume);
-            volumeAdminService.moveDataFromInputToOutput(inputVolume, outputVolume);
+            volumeAdminService.moveDataFromInputToOutput(
+                    volumeServiceHelper.createWorkflowVolume(workflowId, workflowNodeId, DockerVolumeType.INPUT),
+                    volumeServiceHelper.createWorkflowVolume(workflowId, workflowNodeId, DockerVolumeType.OUTPUT));
         } catch (Exception e) {
             Log.errorf("Error moving files from input to output volume: %s", e.getMessage());
             throw new RuntimeException("Error moving files from input to output volume", e);
