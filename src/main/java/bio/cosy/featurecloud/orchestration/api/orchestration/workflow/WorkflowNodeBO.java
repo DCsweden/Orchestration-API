@@ -10,12 +10,12 @@ import bio.cosy.featurecloud.orchestration.api.orchestration.workflow.actions.Wo
 import bio.cosy.featurecloud.orchestration.docker.ContainerNetworkAccess;
 import bio.cosy.featurecloud.orchestration.docker.DockerVolumeType;
 import bio.cosy.featurecloud.orchestration.docker.LabelsHelper;
-import bio.cosy.featurecloud.orchestration.service.DockerAppService;
+import bio.cosy.featurecloud.orchestration.service.OrchestrationAppFacade;
 import bio.cosy.featurecloud.orchestration.service.DockerNetworkExternalDBService;
 import bio.cosy.featurecloud.orchestration.service.DockerNetworkService;
 import bio.cosy.featurecloud.orchestration.service.DockerPullService;
 import bio.cosy.featurecloud.orchestration.service.DockerVolumeService;
-import com.github.dockerjava.api.command.CreateContainerResponse;
+import bio.cosy.featurecloud.orchestration.api.orchestration.container.dto.ContainerDTO;
 import io.quarkus.logging.Log;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
@@ -31,7 +31,7 @@ public class WorkflowNodeBO {
     DockerVolumeService dockerVolumeService;
 
     @Inject
-    DockerAppService dockerAppService;
+    OrchestrationAppFacade orchestrationAppFacade;
 
     @Inject
     DockerPullService dockerPullService;
@@ -51,7 +51,7 @@ public class WorkflowNodeBO {
     @Inject
     DockerNetworkExternalDBService dockerNetworkExternalDBService;
 
-    public CreateContainerResponse startContainer(StartWorkflowNodeDTO createDTO) {
+    public ContainerDTO startContainer(StartWorkflowNodeDTO createDTO) {
         Log.infof("Starting workflow node: %d in workflow: %d",
                 createDTO.getWorkflowNodeId(), createDTO.getWorkflowId());
 
@@ -63,11 +63,11 @@ public class WorkflowNodeBO {
         // started container behind that can never reach what it needs
         dockerNetworkService.ensureAccessIsConfigured(access);
         containerLifecycleBO.removeLeftovers(
-                dockerAppService.findByLabels(LabelsHelper.createLabelsForWorkflowNode(createDTO.getWorkflowId(), createDTO.getWorkflowNodeId())),
+                orchestrationAppFacade.findByLabels(LabelsHelper.createLabelsForWorkflowNode(createDTO.getWorkflowId(), createDTO.getWorkflowNodeId())),
                 createDTO.getContainerName());
         ContainerRunImageEntity image = dockerPullService.loadApplicationImage(createDTO.getAppImage());
 
-        CreateContainerResponse response;
+        ContainerDTO response;
         ContainerRunEntity run = containerRunAO.create(createDTO.getContainerName(), ContainerRunType.WORKFLOW_NODE,
                 image.getId(), createDTO.getExecutionAttemptId());
 
@@ -77,7 +77,7 @@ public class WorkflowNodeBO {
             //First output, then input to ensure data consistency
             String inputVolumeName = ensureInputVolume(createDTO);
             containerRunAO.linkVolumes(run.getId(), List.of(outputVolumeName, inputVolumeName));
-            response = dockerAppService.startApplication(createDTO, inputVolumeName, outputVolumeName);
+            response = orchestrationAppFacade.startApplication(createDTO, inputVolumeName, outputVolumeName);
             containerRunAO.setContainerId(run.getId(), response.getId());
 
             dockerNetworkService.connectContainerToNetworks(response.getId(), access);
@@ -141,7 +141,7 @@ public class WorkflowNodeBO {
     }
 
     public void stopContainerStep(String step, boolean removeVolumes) {
-        dockerAppService.listByLabels(LabelsHelper.createLabelsForStepSearch(step))
+        orchestrationAppFacade.listByLabels(LabelsHelper.createLabelsForStepSearch(step))
                 .forEach(container -> dockerCleanupService.cleanupContainer(container.getId(), removeVolumes));
     }
 }

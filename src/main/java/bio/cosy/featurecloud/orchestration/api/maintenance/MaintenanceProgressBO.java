@@ -4,9 +4,9 @@ import bio.cosy.featurecloud.orchestration.config.UpdaterConfig;
 import bio.cosy.featurecloud.orchestration.docker.DockerLabels;
 import bio.cosy.featurecloud.orchestration.docker.LabelsHelper;
 import bio.cosy.featurecloud.orchestration.helper.LogHelper;
-import bio.cosy.featurecloud.orchestration.service.DockerAppService;
+import bio.cosy.featurecloud.orchestration.service.OrchestrationAppFacade;
 import tools.jackson.databind.ObjectMapper;
-import com.github.dockerjava.api.model.Container;
+import bio.cosy.featurecloud.orchestration.api.orchestration.container.dto.ContainerDTO;
 import io.quarkus.logging.Log;
 import io.smallrye.mutiny.Multi;
 import io.smallrye.mutiny.Uni;
@@ -37,7 +37,7 @@ public class MaintenanceProgressBO {
     MaintenanceBO maintenanceBO;
 
     @Inject
-    DockerAppService dockerAppService;
+    OrchestrationAppFacade orchestrationAppFacade;
 
     @Inject
     UpdaterConfig config;
@@ -63,7 +63,7 @@ public class MaintenanceProgressBO {
 
     // the last log line as message while flnet runs; its log ends with it, then the status it left
     Multi<MaintenanceStatusDTO> followContainer(String containerId, MaintenanceMode mode) {
-        Multi<MaintenanceStatusDTO> running = dockerAppService.getLogById(containerId)
+        Multi<MaintenanceStatusDTO> running = orchestrationAppFacade.streamLogs(containerId)
                 // gone already, e.g. after a quick failure: what it did is in the files
                 .onFailure().recoverWithCompletion()
                 .group().intoLists().every(interval)
@@ -125,9 +125,9 @@ public class MaintenanceProgressBO {
         });
     }
 
-    private Optional<Container> findRunning() {
+    private Optional<ContainerDTO> findRunning() {
         return config.deploymentDir().flatMap(directory ->
-                dockerAppService.findByLabels(LabelsHelper.createLabelsForMaintenanceCheck(directory)));
+                orchestrationAppFacade.findByLabels(LabelsHelper.createLabelsForMaintenanceCheck(directory)));
     }
 
     private MaintenanceStatusDTO buildRunningStatus(MaintenanceMode mode, String message) {
@@ -150,7 +150,7 @@ public class MaintenanceProgressBO {
         }
     }
 
-    private static MaintenanceMode modeOf(Container container) {
+    private static MaintenanceMode modeOf(ContainerDTO container) {
         return MaintenanceMode.valueOf(container.getLabels().get(DockerLabels.FL_NET_MAINTENANCE_MODE.toString()));
     }
 }

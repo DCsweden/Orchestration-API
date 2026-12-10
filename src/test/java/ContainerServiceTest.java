@@ -1,5 +1,5 @@
 import bio.cosy.featurecloud.orchestration.api.orchestration.container.StartAppDTO;
-import com.github.dockerjava.api.command.CreateContainerResponse;
+import bio.cosy.featurecloud.orchestration.api.orchestration.container.dto.CreateContainerResponseDTO;
 import io.quarkus.test.junit.QuarkusTest;
 import io.quarkus.test.common.QuarkusTestResource;
 import io.restassured.http.ContentType;
@@ -45,15 +45,15 @@ public class ContainerServiceTest {
         dto.setGroupId(1L);
 
 
-        CreateContainerResponse resp = given()
+        CreateContainerResponseDTO resp = given()
                 .contentType(ContentType.JSON)
                 .body(dto)
                 .when().post("/container")
                 .then()
                 .statusCode(200)
                 .contentType(ContentType.JSON)
-                .body("Id", notNullValue())
-                .extract().as(CreateContainerResponse.class);
+                .body("id", notNullValue())
+                .extract().as(CreateContainerResponseDTO.class);
 
         containerId = resp.getId();
         Assertions.assertNotNull(containerId);
@@ -67,7 +67,7 @@ public class ContainerServiceTest {
                 .then()
                 .statusCode(200)
                 .contentType(ContentType.JSON)
-                .body("Id", equalTo(containerId));
+                .body("id", equalTo(containerId));
     }
 
 
@@ -80,14 +80,14 @@ public class ContainerServiceTest {
         dto.setIdentifier(1L);
         dto.setGroupId(1L);
 
-        CreateContainerResponse response = given()
+        CreateContainerResponseDTO response = given()
                 .contentType(ContentType.JSON)
                 .body(dto)
                 .when().post("/container")
                 .then()
                 .statusCode(200)
-                .body("Id", notNullValue())
-                .extract().as(CreateContainerResponse.class);
+                .body("id", notNullValue())
+                .extract().as(CreateContainerResponseDTO.class);
         containerId = response.getId();
         Assertions.assertNotEquals(previousContainerId, containerId);
 
@@ -145,7 +145,7 @@ public class ContainerServiceTest {
                 .then()
                 .statusCode(200)
                 .extract().jsonPath().getList(
-                        "findAll { it.Labels['featurecloud.app.id'] == '1' && it.Labels['featurecloud.group.id'] == '1' }.Id");
+                        "findAll { it.labels['featurecloud.app.id'] == '1' && it.labels['featurecloud.group.id'] == '1' }.id");
         Assertions.assertFalse(ids.isEmpty(), "The started container should still exist");
 
         // Delete them all

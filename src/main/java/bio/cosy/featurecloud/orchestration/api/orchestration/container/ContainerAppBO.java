@@ -4,10 +4,10 @@ import bio.cosy.featurecloud.orchestration.service.DockerCleanupService;
 import bio.cosy.featurecloud.orchestration.api.orchestration.image.ContainerRunImageEntity;
 import bio.cosy.featurecloud.orchestration.docker.ContainerNetworkAccess;
 import bio.cosy.featurecloud.orchestration.docker.LabelsHelper;
-import bio.cosy.featurecloud.orchestration.service.DockerAppService;
+import bio.cosy.featurecloud.orchestration.service.OrchestrationAppFacade;
 import bio.cosy.featurecloud.orchestration.service.DockerNetworkService;
 import bio.cosy.featurecloud.orchestration.service.DockerPullService;
-import com.github.dockerjava.api.command.CreateContainerResponse;
+import bio.cosy.featurecloud.orchestration.api.orchestration.container.dto.ContainerDTO;
 import io.quarkus.logging.Log;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
@@ -19,7 +19,7 @@ import java.util.List;
 public class ContainerAppBO {
 
     @Inject
-    DockerAppService dockerAppService;
+    OrchestrationAppFacade orchestrationAppFacade;
 
     @Inject
     DockerPullService dockerPullService;
@@ -39,22 +39,22 @@ public class ContainerAppBO {
     @Inject
     ManagedExecutor executor;
 
-    public CreateContainerResponse startContainer(StartAppDTO createDTO) {
+    public ContainerDTO startContainer(StartAppDTO createDTO) {
         Log.infof("Starting container for application %d in group %d", createDTO.getIdentifier(), createDTO.getGroupId());
 
         ContainerNetworkAccess access = ContainerNetworkAccess.of(
                 createDTO.getNeedsInternetAccess(), createDTO.getNeedsHostAccess(), false);
         dockerNetworkService.ensureAccessIsConfigured(access);
         containerLifecycleBO.removeLeftovers(
-                dockerAppService.findByLabels(LabelsHelper.createGroupLabels(createDTO.getIdentifier(), createDTO.getGroupId())),
+                orchestrationAppFacade.findByLabels(LabelsHelper.createGroupLabels(createDTO.getIdentifier(), createDTO.getGroupId())),
                 createDTO.getContainerName());
         ContainerRunImageEntity image = dockerPullService.loadApplicationImage(createDTO.getAppImage());
 
         ContainerRunEntity run = containerRunAO.create(createDTO.getContainerName(), ContainerRunType.APP,
                 image.getId(), createDTO.getExecutionAttemptId());
-        CreateContainerResponse response;
+        ContainerDTO response;
         try {
-            response = dockerAppService.startApplication(createDTO);
+            response = orchestrationAppFacade.startApplication(createDTO);
             containerRunAO.setContainerId(run.getId(), response.getId());
             dockerNetworkService.connectContainerToNetworks(response.getId(), access);
         } catch (RuntimeException e) {

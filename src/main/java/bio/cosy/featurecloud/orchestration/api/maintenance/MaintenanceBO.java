@@ -3,7 +3,7 @@ package bio.cosy.featurecloud.orchestration.api.maintenance;
 import bio.cosy.featurecloud.orchestration.config.UpdaterConfig;
 import bio.cosy.featurecloud.orchestration.docker.LabelsHelper;
 import bio.cosy.featurecloud.orchestration.helper.VersionHelper;
-import bio.cosy.featurecloud.orchestration.service.DockerAppService;
+import bio.cosy.featurecloud.orchestration.service.OrchestrationAppFacade;
 import bio.cosy.featurecloud.orchestration.service.DockerPullService;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
@@ -22,7 +22,7 @@ public class MaintenanceBO {
     private static final Pattern BACKUP_NAME = Pattern.compile("[A-Za-z0-9][A-Za-z0-9._-]{0,99}");
 
     @Inject
-    DockerAppService dockerAppService;
+    OrchestrationAppFacade orchestrationAppFacade;
 
     @Inject
     DockerPullService dockerPullService;
@@ -41,7 +41,7 @@ public class MaintenanceBO {
         checkIfRunning();
         String image = config.imagePrefix() + ":" + version;
         dockerPullService.loadUpdaterImage(image);
-        return dockerAppService.startFlnet(image, directory,
+        return orchestrationAppFacade.startFlnet(image, directory,
                 LabelsHelper.createLabelsForMaintenance(directory, mode.name()), buildCommand(mode, directory, all, backup));
     }
 
@@ -53,7 +53,7 @@ public class MaintenanceBO {
 
     private void checkIfRunning() {
         if (config.deploymentDir().flatMap(directory ->
-                dockerAppService.findByLabels(LabelsHelper.createLabelsForMaintenanceCheck(directory))).isPresent()) {
+                orchestrationAppFacade.findByLabels(LabelsHelper.createLabelsForMaintenanceCheck(directory))).isPresent()) {
             throw new ClientErrorException("A backup or upgrade is already running.", Response.Status.CONFLICT);
         }
     }

@@ -4,10 +4,10 @@ import bio.cosy.featurecloud.orchestration.api.orchestration.image.ContainerRunI
 import bio.cosy.featurecloud.orchestration.config.PipelineConfig;
 import bio.cosy.featurecloud.orchestration.docker.ContainerNetworkAccess;
 import bio.cosy.featurecloud.orchestration.docker.LabelsHelper;
-import bio.cosy.featurecloud.orchestration.service.DockerAppService;
+import bio.cosy.featurecloud.orchestration.service.OrchestrationAppFacade;
 import bio.cosy.featurecloud.orchestration.service.DockerNetworkService;
 import bio.cosy.featurecloud.orchestration.service.DockerPullService;
-import com.github.dockerjava.api.command.CreateContainerResponse;
+import bio.cosy.featurecloud.orchestration.api.orchestration.container.dto.ContainerDTO;
 import io.quarkus.logging.Log;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
@@ -17,7 +17,7 @@ import jakarta.ws.rs.BadRequestException;
 public class ContainerPipelineBO {
 
     @Inject
-    DockerAppService dockerAppService;
+    OrchestrationAppFacade orchestrationAppFacade;
 
     @Inject
     DockerPullService dockerPullService;
@@ -35,21 +35,21 @@ public class ContainerPipelineBO {
     PipelineConfig config;
     
 
-    public CreateContainerResponse startPipeline(StartPipelineDTO createDTO) {
+    public ContainerDTO startPipeline(StartPipelineDTO createDTO) {
         Log.infof("Starting container process for pipeline ID: %d",
                 createDTO.getPipelineId());
         enrichConfig(createDTO);
         createDTO.setAppImage(pipelineImage(createDTO.getAppImage(), config.imagePrefix(), config.imageTag()));
         containerLifecycleBO.removeLeftovers(
-                dockerAppService.findByLabels(LabelsHelper.createLabelsForPipeline(createDTO.getPipelineId())),
+                orchestrationAppFacade.findByLabels(LabelsHelper.createLabelsForPipeline(createDTO.getPipelineId())),
                 createDTO.getContainerName());
         ContainerRunImageEntity image = dockerPullService.loadPipelineImage(createDTO.getAppImage());
 
         ContainerRunEntity run = containerRunAO.create(createDTO.getContainerName(), ContainerRunType.PIPELINE,
                 image.getId(), createDTO.getExecutionAttemptId());
-        CreateContainerResponse response;
+        ContainerDTO response;
         try {
-            response = dockerAppService.createPipeline(createDTO, config.hostRemove());
+            response = orchestrationAppFacade.createPipeline(createDTO, config.hostRemove());
             containerRunAO.setContainerId(run.getId(), response.getId());
 
             if (createDTO.getRunMode() == PipelineRunMode.LOCAL_BUILD) {
@@ -60,7 +60,7 @@ public class ContainerPipelineBO {
                         new ContainerNetworkAccess(true, false, false));
             }
 
-            dockerAppService.startContainer(response.getId());
+            orchestrationAppFacade.startContainer(response.getId());
         } catch (RuntimeException e) {
             containerLifecycleBO.abortStart(run.getId(), createDTO.getContainerName());
             throw e;

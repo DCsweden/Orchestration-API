@@ -17,6 +17,10 @@ public interface ContainerConfig {
 
     Optional<String> name();
 
+    @WithName("runtime")
+    @WithDefault("docker")
+    ContainerRuntime runtime();
+
     Host host();
 
     Memory memory();

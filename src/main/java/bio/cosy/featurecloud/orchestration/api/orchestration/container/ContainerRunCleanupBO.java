@@ -1,10 +1,10 @@
 package bio.cosy.featurecloud.orchestration.api.orchestration.container;
 
 import bio.cosy.featurecloud.orchestration.api.orchestration.OrchestrationEntityStatus;
-import bio.cosy.featurecloud.orchestration.service.DockerAppService;
+import bio.cosy.featurecloud.orchestration.service.OrchestrationAppFacade;
 import bio.cosy.featurecloud.orchestration.service.DockerCleanupService;
 import bio.cosy.featurecloud.orchestration.service.DockerNetworkService;
-import com.github.dockerjava.api.command.InspectContainerResponse;
+import bio.cosy.featurecloud.orchestration.api.orchestration.container.dto.ContainerDTO;
 import io.quarkus.logging.Log;
 import io.smallrye.mutiny.Uni;
 import jakarta.enterprise.context.ApplicationScoped;
@@ -24,7 +24,7 @@ public class ContainerRunCleanupBO {
     ContainerLifecycleBO containerLifecycleBO;
 
     @Inject
-    DockerAppService dockerAppService;
+    OrchestrationAppFacade orchestrationAppFacade;
 
     @Inject
     DockerCleanupService dockerCleanupService;
@@ -92,26 +92,19 @@ public class ContainerRunCleanupBO {
             return;
         }
         String containerId = run.getContainerId();
-        Optional<InspectContainerResponse> container = dockerAppService.findInspected(containerId);
+        Optional<ContainerDTO> container = orchestrationAppFacade.findInspected(containerId);
         if (container.isEmpty()) {
             Log.warnf("Container %s of open run %d is gone", containerId, run.getId());
             containerLifecycleBO.markGone(containerId);
             return;
         }
-        InspectContainerResponse.ContainerState state = container.get().getState();
-        if (isAlive(state)) {
+        if (container.get().getState().isAlive()) {
             return;
         }
         if (run.getStatus() == OrchestrationEntityStatus.STARTED) {
-            Long exitCode = state == null ? null : state.getExitCodeLong();
+            Long exitCode = container.get().getExitCode();
             Log.infof("Container %s of run %d exited with %s unobserved", containerId, run.getId(), exitCode);
             containerLifecycleBO.finish(containerId, exitCode == null ? null : exitCode.intValue(), false);
         }
-    }
-
-    private static boolean isAlive(InspectContainerResponse.ContainerState state) {
-        return state != null && (Boolean.TRUE.equals(state.getRunning())
-                || Boolean.TRUE.equals(state.getRestarting())
-                || Boolean.TRUE.equals(state.getPaused()));
     }
 }

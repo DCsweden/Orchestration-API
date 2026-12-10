@@ -1,13 +1,13 @@
 package bio.cosy.featurecloud.orchestration.api.orchestration.container;
 
+import bio.cosy.featurecloud.orchestration.api.orchestration.container.dto.ContainerDTO;
+import bio.cosy.featurecloud.orchestration.api.orchestration.container.dto.CreateContainerResponseDTO;
 import bio.cosy.featurecloud.orchestration.service.DockerCleanupService;
 import bio.cosy.featurecloud.orchestration.api.logging.ContainerLogAO;
 import bio.cosy.featurecloud.orchestration.api.logging.ContainerLogDTO;
 import bio.cosy.featurecloud.orchestration.config.ContainerConfig;
 import bio.cosy.featurecloud.orchestration.helper.ContainerNetworkEnv;
-import bio.cosy.featurecloud.orchestration.service.DockerAppService;
-import com.github.dockerjava.api.command.CreateContainerResponse;
-import com.github.dockerjava.api.model.Container;
+import bio.cosy.featurecloud.orchestration.service.OrchestrationAppFacade;
 import io.quarkus.logging.Log;
 import io.smallrye.mutiny.Multi;
 import io.smallrye.mutiny.Uni;
@@ -29,7 +29,7 @@ public class ContainerServiceImpl implements ContainerService {
 
 
     @Inject
-    DockerAppService dockerAppService;
+    OrchestrationAppFacade orchestrationAppFacade;
 
     @Inject
     ContainerAppBO appBO;
@@ -63,13 +63,13 @@ public class ContainerServiceImpl implements ContainerService {
     ContainerNetworkEnv containerNetworkEnv;
 
     @Override
-    public List<Container> list() {
-        return dockerAppService.listOwned();
+    public List<ContainerDTO> list() {
+        return orchestrationAppFacade.listOwned();
     }
 
     @Override
-    public Container get(String id) {
-        return dockerAppService.getById(id);
+    public ContainerDTO get(String id) {
+        return orchestrationAppFacade.loadById(id);
     }
 
     @Override
@@ -134,7 +134,7 @@ public class ContainerServiceImpl implements ContainerService {
 
 
     @Override
-    public CreateContainerResponse startContainer(StartAppDTO createDTO, boolean changeUrl, boolean sendConsoleLog, String path, Integer port) {
+    public CreateContainerResponseDTO startContainer(StartAppDTO createDTO, boolean changeUrl, boolean sendConsoleLog, String path, Integer port) {
         String host = containerConfig.host().override().orElse(request.remoteAddress().host());
         if (changeUrl) {
             containerNetworkEnv.getNetworkEnvVariables(port, path, host,
@@ -143,16 +143,16 @@ public class ContainerServiceImpl implements ContainerService {
             createDTO.addEnv("SEND_CONSOLE_LOG", Boolean.toString(sendConsoleLog));
             createDTO.addEnv("DEV_MODE", false);
         }
-        return appBO.startContainer(createDTO);
+        return new CreateContainerResponseDTO(appBO.startContainer(createDTO).getId());
     }
 
     @Override
-    public CreateContainerResponse startPipeline(StartPipelineDTO createDTO, boolean changeUrl, String path, Integer port) {
+    public CreateContainerResponseDTO startPipeline(StartPipelineDTO createDTO, boolean changeUrl, String path, Integer port) {
         String host = containerConfig.host().override().orElse(request.remoteAddress().host());
         if (changeUrl) {
             createDTO.addEnvironment(containerNetworkEnv.getNetworkEnvVariablesPipeline(port, path, host));
         }
-        return pipelineBO.startPipeline(createDTO);
+        return new CreateContainerResponseDTO(pipelineBO.startPipeline(createDTO).getId());
     }
 
     @Override
@@ -170,8 +170,8 @@ public class ContainerServiceImpl implements ContainerService {
     }
 
     @Override
-    public List<Container> listFeatureCloud() {
-        return dockerAppService.listOwned();
+    public List<ContainerDTO> listFeatureCloud() {
+        return orchestrationAppFacade.listOwned();
     }
 
     @Override

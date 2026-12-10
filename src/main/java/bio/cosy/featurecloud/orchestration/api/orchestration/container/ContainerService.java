@@ -1,8 +1,8 @@
 package bio.cosy.featurecloud.orchestration.api.orchestration.container;
 
+import bio.cosy.featurecloud.orchestration.api.orchestration.container.dto.ContainerDTO;
+import bio.cosy.featurecloud.orchestration.api.orchestration.container.dto.CreateContainerResponseDTO;
 import bio.cosy.featurecloud.orchestration.api.logging.ContainerLogDTO;
-import com.github.dockerjava.api.command.CreateContainerResponse;
-import com.github.dockerjava.api.model.Container;
 import io.quarkus.security.Authenticated;
 import io.smallrye.mutiny.Multi;
 import jakarta.validation.Valid;
@@ -28,13 +28,13 @@ public interface ContainerService {
     @Path("running")
     @Operation(summary = "List all running containers")
     @APIResponse(responseCode = "200", description = "List of running containers")
-    List<Container> list();
+    List<ContainerDTO> list();
 
     @GET
     @Path("running/{id}")
     @Operation(summary = "get specific running container")
     @APIResponse(responseCode = "200", description = "Container")
-    Container get(@PathParam("id") String id);
+    ContainerDTO get(@PathParam("id") String id);
 
     @GET
     @Path("running/{id}/logs/stream")
@@ -84,7 +84,7 @@ public interface ContainerService {
     @POST
     @Operation(summary = "Start a new container")
     @APIResponse(responseCode = "200", description = "Container")
-    CreateContainerResponse startContainer(StartAppDTO createDTO,
+    CreateContainerResponseDTO startContainer(StartAppDTO createDTO,
                                            @QueryParam("changeUrl") boolean changeUrl,
                                            @QueryParam("sendConsoleLog") @DefaultValue("false") boolean sendConsoleLog,
                                            @QueryParam("path") String path,
@@ -94,7 +94,7 @@ public interface ContainerService {
     @Path("pipeline")
     @Operation(summary = "Start a new pipeline container")
     @APIResponse(responseCode = "200", description = "Container")
-    CreateContainerResponse startPipeline(StartPipelineDTO createDTO,
+    CreateContainerResponseDTO startPipeline(StartPipelineDTO createDTO,
                                            @QueryParam("changeUrl") boolean changeUrl,
                                            @QueryParam("path") String path,
                                            @QueryParam("port") @DefaultValue("8080") Integer port);
@@ -108,7 +108,7 @@ public interface ContainerService {
     @Path("fc")
     @Operation(summary = "List all FeatureCloud containers")
     @APIResponse(responseCode = "200", description = "List of FeatureCloud containers")
-    List<Container> listFeatureCloud();
+    List<ContainerDTO> listFeatureCloud();
 
     @DELETE
     @Path("fc")

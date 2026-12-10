@@ -1,24 +1,28 @@
-package bio.cosy.featurecloud.orchestration.service;
+package bio.cosy.featurecloud.orchestration.service.docker;
 
 import bio.cosy.featurecloud.orchestration.api.orchestration.container.StartAppDTO;
 import bio.cosy.featurecloud.orchestration.api.orchestration.container.StartPipelineDTO;
+import bio.cosy.featurecloud.orchestration.api.orchestration.container.dto.ContainerDTO;
+import bio.cosy.featurecloud.orchestration.api.orchestration.container.dto.ContainerState;
 import bio.cosy.featurecloud.orchestration.api.orchestration.workflow.StartWorkflowNodeDTO;
 import bio.cosy.featurecloud.orchestration.config.ContainerConfig;
 import bio.cosy.featurecloud.orchestration.docker.DockerLabels;
 import bio.cosy.featurecloud.orchestration.docker.DockerVolumeType;
 import bio.cosy.featurecloud.orchestration.docker.LabelsHelper;
+import bio.cosy.featurecloud.orchestration.service.OrchestrationAppService;
+import bio.cosy.featurecloud.orchestration.service.docker.mapper.DockerContainerMapper;
 import com.github.dockerjava.api.DockerClient;
 import com.github.dockerjava.api.async.ResultCallback;
 import com.github.dockerjava.api.command.CreateContainerResponse;
-import com.github.dockerjava.api.command.InspectContainerResponse;
 import com.github.dockerjava.api.command.PullImageResultCallback;
 import com.github.dockerjava.api.exception.ConflictException;
 import com.github.dockerjava.api.model.*;
 import io.quarkus.logging.Log;
+import io.smallrye.common.annotation.Identifier;
 import io.smallrye.mutiny.Multi;
 import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.enterprise.inject.Default;
 import jakarta.inject.Inject;
-import jakarta.ws.rs.NotFoundException;
 import org.apache.commons.lang3.StringUtils;
 
 import java.util.*;
@@ -26,7 +30,9 @@ import java.util.*;
 import static bio.cosy.featurecloud.orchestration.service.DockerVolumeService.volumeMount;
 
 @ApplicationScoped
-public class DockerAppService {
+@Default
+@Identifier("docker")
+public class DockerAppService implements OrchestrationAppService {
 
     private static final int REMOVAL_WAIT_SECONDS = 30;
     private static final String DOCKER_SOCKET = "/var/run/docker.sock";
@@ -38,7 +44,11 @@ public class DockerAppService {
     @Inject
     ContainerConfig containerConfig;
 
+    @Inject
+    DockerContainerMapper containerMapper;
 
+
+    @Override
     public void loadApplicationImage(String imageName) throws Exception {
         Log.infof("Pulling Docker image: %s", imageName);
         try {
@@ -52,6 +62,7 @@ public class DockerAppService {
         }
     }
 
+    @Override
     public boolean removeApplication(String containerId) {
         Log.infof("Removing container with ID: %s", containerId);
         try {
@@ -93,6 +104,7 @@ public class DockerAppService {
         return false;
     }
 
+    @Override
     public void stopContainer(String containerId) {
         Log.infof("Stopping container: %s", containerId);
         try {
@@ -108,24 +120,18 @@ public class DockerAppService {
         }
     }
 
-    public List<Container> listOwned() {
-        return listByLabels(LabelsHelper.createLabels());
-    }
-
-    public List<Container> listByLabels(Map<String, String> labels) {
+    @Override
+    public List<ContainerDTO> listByLabels(Map<String, String> labels) {
         List<Container> containers = dockerClient.listContainersCmd()
                 .withLabelFilter(labels)
                 .withShowAll(true)
                 .exec();
         Log.debugf("Found %d containers for labels=%s", containers.size(), labels);
-        return containers;
+        return containers.stream().map(containerMapper::mapContainerToDTO).toList();
     }
 
-    public Optional<Container> findByLabels(Map<String, String> labels) {
-        return listByLabels(labels).stream().findFirst();
-    }
-
-    public Optional<Container> findOwnedByName(String name) {
+    @Override
+    public Optional<ContainerDTO> findOwnedByName(String name) {
         return dockerClient.listContainersCmd()
                 .withNameFilter(List.of(name))
                 .withLabelFilter(LabelsHelper.createLabels())
@@ -134,28 +140,32 @@ public class DockerAppService {
                 .stream()
                 .filter(container -> container.getNames() != null
                         && Arrays.asList(container.getNames()).contains("/" + name))
-                .findFirst();
+                .findFirst()
+                .map(containerMapper::mapContainerToDTO);
     }
 
-    public Optional<InspectContainerResponse> findInspected(String containerId) {
+    @Override
+    public Optional<ContainerDTO> findInspected(String containerId) {
         try {
-            return Optional.of(dockerClient.inspectContainerCmd(containerId).exec());
+            return Optional.of(containerMapper.mapInspectToDTO(dockerClient.inspectContainerCmd(containerId).exec()));
         } catch (com.github.dockerjava.api.exception.NotFoundException e) {
             return Optional.empty();
         }
     }
 
-    public Container getById(String id) {
+    @Override
+    public Optional<ContainerDTO> findById(String containerId) {
         return dockerClient.listContainersCmd()
-                .withIdFilter(List.of(id))
+                .withIdFilter(List.of(containerId))
                 .withShowAll(true)
                 .exec()
                 .stream()
                 .findFirst()
-                .orElseThrow(() -> new NotFoundException("Container with ID " + id + " not found"));
+                .map(containerMapper::mapContainerToDTO);
     }
 
-    public CreateContainerResponse startApplication(StartWorkflowNodeDTO dto, String inputVolumeName, String outputVolumeName) {
+    @Override
+    public ContainerDTO startApplication(StartWorkflowNodeDTO dto, String inputVolumeName, String outputVolumeName) {
         Log.infof("Creating container for node %d in workflow %d", dto.getWorkflowNodeId(), dto.getWorkflowId());
 
         List<Mount> mounts = new ArrayList<>();
@@ -179,7 +189,8 @@ public class DockerAppService {
         return createAndStart(dto.getAppImage(), dto.getContainerName(), labels, dto.getEnvironments(), hostConfig);
     }
 
-    public CreateContainerResponse startApplication(StartAppDTO dto) {
+    @Override
+    public ContainerDTO startApplication(StartAppDTO dto) {
         Log.infof("Creating container for group %d in id %d", dto.getGroupId(), dto.getIdentifier());
 
         HostConfig hostConfig = limitedHostConfig(dto.getNeedsHostAccess());
@@ -189,7 +200,8 @@ public class DockerAppService {
         return createAndStart(dto.getAppImage(), dto.getContainerName(), labels, dto.getEnvironments(), hostConfig);
     }
 
-    public CreateContainerResponse createPipeline(StartPipelineDTO dto, Boolean hostRemove) {
+    @Override
+    public ContainerDTO createPipeline(StartPipelineDTO dto, Boolean hostRemove) {
         Log.infof("Creating container for pipeline %d", dto.getPipelineId());
 
         HostConfig hostConfig = limitedHostConfig(false)
@@ -201,15 +213,18 @@ public class DockerAppService {
 
         Map<String, String> labels = LabelsHelper.createLabelsForPipeline(dto.getPipelineId());
         Log.infof("Creating container image=%s name=%s labels=%s", dto.getAppImage(), dto.getContainerName(), labels);
-        return dockerClient.createContainerCmd(dto.getAppImage())
+        CreateContainerResponse response = dockerClient.createContainerCmd(dto.getAppImage())
                 .withLabels(labels)
                 .withUser("0:0")
                 .withName(dto.getContainerName())
                 .withEnv(dto.getEnvironments())
                 .withHostConfig(hostConfig)
                 .exec();
+        return containerMapper.mapCreatedToDTO(response, dto.getContainerName(), dto.getAppImage(),
+                labels, ContainerState.CREATED);
     }
 
+    @Override
     public String startFlnet(String image, String directory, Map<String, String> labels, List<String> command) {
         HostConfig hostConfig = HostConfig.newHostConfig()
                 .withBinds(new Bind(DOCKER_SOCKET, new Volume(DOCKER_SOCKET)), new Bind(directory, new Volume(directory)))
@@ -224,6 +239,7 @@ public class DockerAppService {
         return containerId;
     }
 
+    @Override
     public void startContainer(String containerId) {
         Log.infof("Starting container with ID: %s", containerId);
         dockerClient.startContainerCmd(containerId).exec();
@@ -243,8 +259,8 @@ public class DockerAppService {
         return hostConfig;
     }
 
-    private CreateContainerResponse createAndStart(String image, String name, Map<String, String> labels,
-                                                   List<String> environments, HostConfig hostConfig) {
+    private ContainerDTO createAndStart(String image, String name, Map<String, String> labels,
+                                        List<String> environments, HostConfig hostConfig) {
         Log.infof("Creating container image=%s name=%s labels=%s", image, name, labels);
         CreateContainerResponse container = dockerClient.createContainerCmd(image)
                 .withLabels(labels)
@@ -253,10 +269,11 @@ public class DockerAppService {
                 .withHostConfig(hostConfig)
                 .exec();
         startContainer(container.getId());
-        return container;
+        return containerMapper.mapCreatedToDTO(container, name, image, labels, ContainerState.RUNNING);
     }
 
-    public Multi<String> getLogById(String id) {
+    @Override
+    public Multi<String> streamLogs(String id) {
         Log.infof("Retrieving logs from container: %s", id);
         return Multi.createFrom().emitter(emitter -> {
             try {

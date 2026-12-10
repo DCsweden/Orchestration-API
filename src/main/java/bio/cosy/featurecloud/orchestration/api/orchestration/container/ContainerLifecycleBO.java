@@ -2,10 +2,10 @@ package bio.cosy.featurecloud.orchestration.api.orchestration.container;
 
 import bio.cosy.featurecloud.orchestration.api.logging.ContainerLogBO;
 import bio.cosy.featurecloud.orchestration.config.ContainerConfig;
-import bio.cosy.featurecloud.orchestration.service.DockerAppService;
+import bio.cosy.featurecloud.orchestration.service.OrchestrationAppFacade;
 import bio.cosy.featurecloud.orchestration.service.DockerCleanupService;
 import bio.cosy.featurecloud.orchestration.service.DockerNetworkService;
-import com.github.dockerjava.api.model.Container;
+import bio.cosy.featurecloud.orchestration.api.orchestration.container.dto.ContainerDTO;
 import io.quarkus.logging.Log;
 import io.quarkus.runtime.ShutdownEvent;
 import io.smallrye.mutiny.infrastructure.Infrastructure;
@@ -20,7 +20,7 @@ import java.util.stream.Stream;
 public class ContainerLifecycleBO {
 
     @Inject
-    DockerAppService dockerAppService;
+    OrchestrationAppFacade orchestrationAppFacade;
 
     @Inject
     DockerCleanupService dockerCleanupService;
@@ -55,9 +55,9 @@ public class ContainerLifecycleBO {
         }
     }
 
-    public void removeLeftovers(Optional<Container> byLabels, String containerName) {
-        Stream.concat(byLabels.stream(), dockerAppService.findOwnedByName(containerName).stream())
-                .map(Container::getId)
+    public void removeLeftovers(Optional<ContainerDTO> byLabels, String containerName) {
+        Stream.concat(byLabels.stream(), orchestrationAppFacade.findOwnedByName(containerName).stream())
+                .map(ContainerDTO::getId)
                 .distinct()
                 .forEach(containerId -> {
                     Log.infof("Removing leftover container %s (name %s)", containerId, containerName);
@@ -70,7 +70,7 @@ public class ContainerLifecycleBO {
         if (!storeLogs) {
             return;
         }
-        dockerAppService.getLogById(containerId)
+        orchestrationAppFacade.streamLogs(containerId)
                 .emitOn(Infrastructure.getDefaultExecutor())
                 .subscribe()
                 .with(log -> containerLogBO.storeLog(runId, containerId, log),

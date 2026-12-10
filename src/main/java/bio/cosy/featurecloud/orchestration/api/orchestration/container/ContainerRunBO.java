@@ -1,7 +1,7 @@
 package bio.cosy.featurecloud.orchestration.api.orchestration.container;
 
-import bio.cosy.featurecloud.orchestration.service.DockerAppService;
-import com.github.dockerjava.api.model.Container;
+import bio.cosy.featurecloud.orchestration.service.OrchestrationAppFacade;
+import bio.cosy.featurecloud.orchestration.api.orchestration.container.dto.ContainerDTO;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
 import jakarta.transaction.Transactional;
@@ -12,7 +12,7 @@ import java.util.Optional;
 public class ContainerRunBO {
 
     @Inject
-    DockerAppService dockerAppService;
+    OrchestrationAppFacade orchestrationAppFacade;
 
     @Inject
     ContainerRunAO ao;
@@ -21,7 +21,7 @@ public class ContainerRunBO {
     public Optional<String> findContainerIdByDatabaseOrLabel(Long runId, String containerName) {
         return ao.findByIdOptional(runId)
                 .map(ContainerRunEntity::getContainerId)
-                .or(() -> dockerAppService.findOwnedByName(containerName).map(Container::getId));
+                .or(() -> orchestrationAppFacade.findOwnedByName(containerName).map(ContainerDTO::getId));
     }
 
 

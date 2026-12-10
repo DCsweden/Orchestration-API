@@ -3,7 +3,7 @@ import bio.cosy.featurecloud.orchestration.api.orchestration.workflow.actions.Wo
 import com.github.dockerjava.api.DockerClient;
 import com.github.dockerjava.api.async.ResultCallback;
 import bio.cosy.featurecloud.orchestration.docker.LabelsHelper;
-import com.github.dockerjava.api.command.CreateContainerResponse;
+import bio.cosy.featurecloud.orchestration.api.orchestration.container.dto.CreateContainerResponseDTO;
 import com.github.dockerjava.api.command.InspectVolumeResponse;
 import com.github.dockerjava.api.model.Container;
 import com.github.dockerjava.api.model.Frame;
@@ -50,15 +50,15 @@ public class WorkflowIntegrationTest {
         StartWorkflowNodeDTO step1 = getStartDTO(workflowNodeId);
         step1.setIsFistNode(true);
 
-        CreateContainerResponse resp1 = given()
+        CreateContainerResponseDTO resp1 = given()
                 .contentType(ContentType.JSON)
                 .body(step1)
                 .when().post("/container/workflow")
                 .then()
                 .statusCode(200)
                 .contentType(ContentType.JSON)
-                .body("Id", notNullValue())
-                .extract().as(CreateContainerResponse.class);
+                .body("id", notNullValue())
+                .extract().as(CreateContainerResponseDTO.class);
         Assertions.assertNotNull(resp1.getId(), "Step 1 container should be created");
 
         // 2. Upload two files into the workflow input volume
@@ -161,7 +161,7 @@ public class WorkflowIntegrationTest {
                 .when().get("/container/running")
                 .then()
                 .statusCode(200)
-                .body("findAll { it.Labels['featurecloud.workflow.id'] == '" + WORKFLOW_ID + "' }.size()", equalTo(0));
+                .body("findAll { it.labels['featurecloud.workflow.id'] == '" + WORKFLOW_ID + "' }.size()", equalTo(0));
         Assertions.assertTrue(workflowVolumes(WORKFLOW_ID).isEmpty(), "Workflow cleanup should remove its volumes");
     }
 
@@ -249,14 +249,14 @@ public class WorkflowIntegrationTest {
 
         String containerId = null;
         try {
-            CreateContainerResponse response = given()
+            CreateContainerResponseDTO response = given()
                 .contentType(ContentType.JSON)
                 .body(step)
                 .when().post("/container/workflow")
                 .then()
                 .statusCode(200)
-                .body("Id", notNullValue())
-                .extract().as(CreateContainerResponse.class);
+                .body("id", notNullValue())
+                .extract().as(CreateContainerResponseDTO.class);
             containerId = response.getId();
 
             // Exec into the container and run wget to google.com, expecting it to fail
@@ -331,7 +331,7 @@ public class WorkflowIntegrationTest {
                 .when().post("/container/workflow")
                 .then()
                 .statusCode(200)
-                .body("Id", notNullValue());
+                .body("id", notNullValue());
 
         given()
                 .contentType(MediaType.APPLICATION_JSON)

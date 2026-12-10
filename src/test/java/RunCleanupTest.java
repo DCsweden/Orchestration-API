@@ -81,7 +81,7 @@ public class RunCleanupTest {
                 .when().post("/container")
                 .then()
                 .statusCode(200)
-                .extract().jsonPath().getString("Id");
+                .extract().jsonPath().getString("id");
     }
 
     private List<String> activeContainerIdsExcept(List<String> excluded) {

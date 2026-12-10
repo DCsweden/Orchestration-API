@@ -6,8 +6,10 @@ import bio.cosy.featurecloud.orchestration.api.orchestration.volume.ContainerRun
 import bio.cosy.featurecloud.orchestration.docker.DockerLabels;
 import bio.cosy.featurecloud.orchestration.docker.LabelsHelper;
 import bio.cosy.featurecloud.orchestration.helper.NamingService;
+import bio.cosy.featurecloud.orchestration.service.OrchestrationAppFacade;
+import bio.cosy.featurecloud.orchestration.api.orchestration.container.dto.ContainerDTO;
+import bio.cosy.featurecloud.orchestration.api.orchestration.container.dto.ContainerState;
 import com.github.dockerjava.api.DockerClient;
-import com.github.dockerjava.api.model.Container;
 import io.quarkus.logging.Log;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
@@ -19,7 +21,7 @@ import java.util.List;
 public class DockerCleanupService {
 
     @Inject
-    DockerAppService dockerAppService;
+    OrchestrationAppFacade orchestrationAppFacade;
 
     @Inject
     DockerNetworkService dockerNetworkService;
@@ -58,9 +60,9 @@ public class DockerCleanupService {
     // stops and removes the container with its dedicated networks and updates its run;
     // its volumes only when asked, also tracked ones of a container that is already gone
     public void cleanupContainer(String containerId, boolean removeVolumes) {
-        Container container;
+        ContainerDTO container;
         try {
-            container = dockerAppService.getById(containerId);
+            container = orchestrationAppFacade.loadById(containerId);
         } catch (NotFoundException e) {
             Log.warnf("Skipping cleanup: container=%s system_name=%s is already removed", containerId, NamingService.getSystemName());
             dockerNetworkService.removeDedicatedNetworksOf(containerId);
@@ -77,25 +79,25 @@ public class DockerCleanupService {
                             : container.getLabels().get(DockerLabels.SYSTEM_NAME.toString()));
             return;
         }
-        Log.infof("Cleaning up container=%s names=%s state=%s labels=%s (removeVolumes=%s)",
-                containerId, java.util.Arrays.toString(container.getNames()), container.getState(), container.getLabels(),
+        Log.infof("Cleaning up container=%s name=%s state=%s labels=%s (removeVolumes=%s)",
+                containerId, container.getName(), container.getState(), container.getLabels(),
                 removeVolumes);
 
-        if ("running".equalsIgnoreCase(container.getState())) {
+        if (container.getState() == ContainerState.RUNNING) {
             containerRunAO.markStopRequested(containerId);
-            dockerAppService.stopContainer(containerId);
+            orchestrationAppFacade.stopContainer(containerId);
         }
 
         // dedicated networks first, while the container can still be inspected
         releaseNetworks(containerId);
 
-        if (!dockerAppService.removeApplication(containerId)) {
+        if (!orchestrationAppFacade.removeApplication(containerId)) {
             throw new IllegalStateException("Failed to remove container " + containerId
                     + " for system_name=" + NamingService.getSystemName() + "; retaining its volumes");
         }
         containerRunAO.markRemoved(containerId);
 
-        if (removeVolumes && container.getMounts() != null) {
+        if (removeVolumes) {
             container.getMounts().forEach(mount -> {
                 if (mount.getName() != null) { // Filter out anonymous/bind mounts where name is null
                     Log.infof("Removing volume: %s", mount.getName());
@@ -118,8 +120,8 @@ public class DockerCleanupService {
     }
 
     public void cleanupWorkflow(Long workflowId) {
-        List<Container> containers = dockerAppService.listByLabels(LabelsHelper.createLabelsWorkflow(workflowId));
-        for (Container container : containers) {
+        List<ContainerDTO> containers = orchestrationAppFacade.listByLabels(LabelsHelper.createLabelsWorkflow(workflowId));
+        for (ContainerDTO container : containers) {
             cleanupContainer(container.getId(), true);
         }
         // Volumes no container mounts, e.g. inputs of a node that never started
@@ -127,8 +129,8 @@ public class DockerCleanupService {
     }
 
     public void cleanupWorkflowNode(Long workflowNodeId) {
-        List<Container> containers = dockerAppService.listByLabels(LabelsHelper.createLabelsForWorkflowNode(workflowNodeId));
-        for (Container container : containers) {
+        List<ContainerDTO> containers = orchestrationAppFacade.listByLabels(LabelsHelper.createLabelsForWorkflowNode(workflowNodeId));
+        for (ContainerDTO container : containers) {
             cleanupContainer(container.getId(), false);
         }
     }

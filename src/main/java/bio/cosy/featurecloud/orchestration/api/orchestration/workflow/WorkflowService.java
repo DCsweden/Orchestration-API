@@ -1,6 +1,6 @@
 package bio.cosy.featurecloud.orchestration.api.orchestration.workflow;
 
-import com.github.dockerjava.api.command.CreateContainerResponse;
+import bio.cosy.featurecloud.orchestration.api.orchestration.container.dto.CreateContainerResponseDTO;
 import io.quarkus.security.Authenticated;
 import jakarta.ws.rs.*;
 import jakarta.ws.rs.core.Response;
@@ -20,7 +20,7 @@ public interface WorkflowService {
     @POST
     @Operation(summary = "Start a new container")
     @APIResponse(responseCode = "200", description = "Container")
-    CreateContainerResponse startWorkflow(StartWorkflowNodeDTO createDTO,
+    CreateContainerResponseDTO startWorkflow(StartWorkflowNodeDTO createDTO,
                                           @QueryParam("changeUrl") boolean changeUrl,
                                           @QueryParam("path") String path,
                                           @QueryParam("port") @DefaultValue("8080") Integer port);
