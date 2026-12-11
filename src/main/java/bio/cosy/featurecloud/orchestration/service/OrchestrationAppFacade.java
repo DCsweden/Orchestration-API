@@ -4,17 +4,11 @@ import bio.cosy.featurecloud.orchestration.api.orchestration.container.StartAppD
 import bio.cosy.featurecloud.orchestration.api.orchestration.container.StartPipelineDTO;
 import bio.cosy.featurecloud.orchestration.api.orchestration.container.dto.ContainerDTO;
 import bio.cosy.featurecloud.orchestration.api.orchestration.workflow.StartWorkflowNodeDTO;
-import bio.cosy.featurecloud.orchestration.config.ContainerConfig;
 import bio.cosy.featurecloud.orchestration.docker.LabelsHelper;
-import io.quarkus.logging.Log;
-import io.smallrye.common.annotation.Identifier;
+import bio.cosy.featurecloud.orchestration.service.interfaces.OrchestrationAppService;
 import io.smallrye.mutiny.Multi;
-import jakarta.annotation.PostConstruct;
 import jakarta.enterprise.context.ApplicationScoped;
-import jakarta.enterprise.inject.Any;
-import jakarta.enterprise.inject.Instance;
 import jakarta.enterprise.inject.Typed;
-import jakarta.inject.Inject;
 import jakarta.ws.rs.NotFoundException;
 
 import java.util.List;
@@ -23,29 +17,7 @@ import java.util.Optional;
 
 @ApplicationScoped
 @Typed(OrchestrationAppFacade.class)
-public class OrchestrationAppFacade implements OrchestrationAppService {
-
-    @Inject
-    @Any
-    Instance<OrchestrationAppService> runtimes;
-
-    @Inject
-    ContainerConfig containerConfig;
-
-    OrchestrationAppService runtime;
-
-    // container.runtime picks the implementation with the same @Identifier
-    @PostConstruct
-    void selectRuntime() {
-        String identifier = containerConfig.runtime().identifier();
-        runtime = runtimes.select(Identifier.Literal.of(identifier)).get();
-        Log.infof("Container runtime: %s", identifier);
-    }
-
-    @Override
-    public void loadApplicationImage(String imageName) throws Exception {
-        runtime.loadApplicationImage(imageName);
-    }
+public class OrchestrationAppFacade extends OrchestrationRuntime<OrchestrationAppService> implements OrchestrationAppService {
 
     @Override
     public ContainerDTO startApplication(StartAppDTO dto) {

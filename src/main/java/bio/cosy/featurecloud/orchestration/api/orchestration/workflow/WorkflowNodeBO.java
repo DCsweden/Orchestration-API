@@ -12,8 +12,8 @@ import bio.cosy.featurecloud.orchestration.docker.DockerVolumeType;
 import bio.cosy.featurecloud.orchestration.docker.LabelsHelper;
 import bio.cosy.featurecloud.orchestration.service.OrchestrationAppFacade;
 import bio.cosy.featurecloud.orchestration.service.DockerNetworkExternalDBService;
-import bio.cosy.featurecloud.orchestration.service.DockerNetworkService;
-import bio.cosy.featurecloud.orchestration.service.DockerPullService;
+import bio.cosy.featurecloud.orchestration.service.OrchestrationNetworkFacade;
+import bio.cosy.featurecloud.orchestration.service.OrchestrationPullFacade;
 import bio.cosy.featurecloud.orchestration.service.DockerVolumeService;
 import bio.cosy.featurecloud.orchestration.api.orchestration.container.dto.ContainerDTO;
 import io.quarkus.logging.Log;
@@ -34,7 +34,7 @@ public class WorkflowNodeBO {
     OrchestrationAppFacade orchestrationAppFacade;
 
     @Inject
-    DockerPullService dockerPullService;
+    OrchestrationPullFacade orchestrationPullFacade;
 
     @Inject
     ContainerRunAO containerRunAO;
@@ -46,7 +46,7 @@ public class WorkflowNodeBO {
     DockerCleanupService dockerCleanupService;
 
     @Inject
-    DockerNetworkService dockerNetworkService;
+    OrchestrationNetworkFacade orchestrationNetworkFacade;
 
     @Inject
     DockerNetworkExternalDBService dockerNetworkExternalDBService;
@@ -61,11 +61,11 @@ public class WorkflowNodeBO {
                 createDTO.getNeedsFederatedLearningAccess());
         // Checked before anything is created so a misconfigured orchestrator does not leave a
         // started container behind that can never reach what it needs
-        dockerNetworkService.ensureAccessIsConfigured(access);
+        orchestrationNetworkFacade.ensureAccessIsConfigured(access);
         containerLifecycleBO.removeLeftovers(
                 orchestrationAppFacade.findByLabels(LabelsHelper.createLabelsForWorkflowNode(createDTO.getWorkflowId(), createDTO.getWorkflowNodeId())),
                 createDTO.getContainerName());
-        ContainerRunImageEntity image = dockerPullService.loadApplicationImage(createDTO.getAppImage());
+        ContainerRunImageEntity image = orchestrationPullFacade.loadApplicationImage(createDTO.getAppImage());
 
         ContainerDTO response;
         ContainerRunEntity run = containerRunAO.create(createDTO.getContainerName(), ContainerRunType.WORKFLOW_NODE,
@@ -80,7 +80,7 @@ public class WorkflowNodeBO {
             response = orchestrationAppFacade.startApplication(createDTO, inputVolumeName, outputVolumeName);
             containerRunAO.setContainerId(run.getId(), response.getId());
 
-            dockerNetworkService.connectContainerToNetworks(response.getId(), access);
+            orchestrationNetworkFacade.connectContainerToNetworks(response.getId(), access);
             dockerNetworkExternalDBService.connectExternalSource(response.getId(), createDTO.getExternalSource());
         } catch (Exception e) {
             Log.errorf(e, "Failed to start container for workflow %d node %d (image %s, name %s): %s",

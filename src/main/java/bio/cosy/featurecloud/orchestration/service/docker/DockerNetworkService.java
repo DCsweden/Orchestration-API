@@ -1,9 +1,11 @@
-package bio.cosy.featurecloud.orchestration.service;
+package bio.cosy.featurecloud.orchestration.service.docker;
 
 import bio.cosy.featurecloud.orchestration.api.orchestration.OrchestrationEntityStatus;
 import bio.cosy.featurecloud.orchestration.api.orchestration.network.ContainerRunNetworkAO;
 import bio.cosy.featurecloud.orchestration.config.ContainerConfig;
+import bio.cosy.featurecloud.orchestration.config.ContainerRuntime;
 import bio.cosy.featurecloud.orchestration.docker.ContainerNetworkAccess;
+import bio.cosy.featurecloud.orchestration.service.interfaces.OrchestrationNetworkService;
 import com.github.dockerjava.api.DockerClient;
 import com.github.dockerjava.api.command.CreateNetworkResponse;
 import com.github.dockerjava.api.exception.DockerException;
@@ -12,17 +14,20 @@ import com.github.dockerjava.api.model.ContainerNetwork;
 import com.github.dockerjava.api.model.Network;
 import io.quarkus.logging.Log;
 import io.quarkus.runtime.StartupEvent;
+import io.smallrye.common.annotation.Identifier;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.enterprise.event.Observes;
+import jakarta.enterprise.inject.Default;
 import jakarta.inject.Inject;
-import org.apache.commons.lang3.StringUtils;
 
 import java.util.*;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 @ApplicationScoped
-public class DockerNetworkService {
+@Default
+@Identifier("docker")
+public class DockerNetworkService implements OrchestrationNetworkService {
 
     private static final Set<String> PREDEFINED_NETWORKS = Set.of("bridge", "host", "none");
 
@@ -39,6 +44,9 @@ public class DockerNetworkService {
     ContainerRunNetworkAO containerRunNetworkAO;
 
     void onStartup(@Observes StartupEvent event) {
+        if (containerConfig.runtime() != ContainerRuntime.DOCKER) {
+            return;
+        }
         if (!containerConfig.network().cleanupOrphans()) {
             Log.info("Orphaned dedicated network cleanup is disabled");
             return;
@@ -121,6 +129,7 @@ public class DockerNetworkService {
      *
      * @param containerId ID of the container whose dedicated networks should be removed
      */
+    @Override
     public void removeDedicatedNetwork(String containerId) {
         Log.infof("Removing dedicated networks for container %s", containerId);
         try {
@@ -153,6 +162,7 @@ public class DockerNetworkService {
         }
     }
 
+    @Override
     public void removeDedicatedNetworksOf(String containerId) {
         String prefix = "fl-" + containerId + "-network-";
         for (Network network : dockerClient.listNetworksCmd().exec()) {
@@ -174,6 +184,7 @@ public class DockerNetworkService {
         return removed;
     }
 
+    @Override
     public int removeOrphanedTrackedNetworks() {
         int removed = 0;
         for (String networkName : containerRunNetworkAO.findOrphanedNames()) {
@@ -189,7 +200,7 @@ public class DockerNetworkService {
         return removed;
     }
 
-    boolean containerExists(String containerId) {
+    public boolean containerExists(String containerId) {
         try {
             dockerClient.inspectContainerCmd(containerId).exec();
             return true;
@@ -218,7 +229,7 @@ public class DockerNetworkService {
     }
 
     private void disconnectAllContainers(String networkName) {
-        Map<String, com.github.dockerjava.api.model.Network.ContainerNetworkConfig> containers;
+        Map<String, Network.ContainerNetworkConfig> containers;
         try {
             containers = dockerClient.inspectNetworkCmd().withNetworkId(networkName).exec().getContainers();
         } catch (DockerException ex) {
@@ -243,52 +254,14 @@ public class DockerNetworkService {
     }
 
     /**
-     * Fails fast when the requested access cannot be granted with the current configuration, so
-     * that a container is never created just to be left without the network it needs.
-     *
-     * @param access the network capabilities the container is about to be started with
-     */
-    public void ensureAccessIsConfigured(ContainerNetworkAccess access) {
-        requireLearningApiReachable();
-        if (access.federatedLearning()) {
-            resolveController();
-        }
-    }
-
-
-    private void requireLearningApiReachable() {
-        if (learningApi().isPresent()) {
-            return;
-        }
-        if (hasConfiguredNetworks()) {
-            Log.debug("'container.network.learning' is not configured; containers reach the learning API "
-                    + "through the configured networks instead");
-            return;
-        }
-        throw new IllegalStateException("Container requires learning api: neither "
-                + "'container.network.learning' nor 'container.network.names' is configured, so a started "
-                + "container would have no way to reach the learning API.");
-    }
-
-    private boolean hasConfiguredNetworks() {
-        return containerConfig.network().names()
-                .filter(names -> names.stream().anyMatch(StringUtils::isNotBlank))
-                .isPresent();
-    }
-
-    private Optional<String> learningApi() {
-        return containerConfig.network().learning()
-                .filter(StringUtils::isNotBlank)
-                .map(value -> resolveContainerName(value, "container.network.learning"));
-    }
-
-    /**
      * Connects a container to all configured Docker networks and creates a dedicated network.
      *
      * @param containerId ID of the container to connect
-     * @param access      the network capabilities the container was started with
+     * @param access       the network capabilities the container was started with
+     * @param participants containers that join the dedicated network
      */
-    public void connectContainerToNetworks(String containerId, ContainerNetworkAccess access) {
+    @Override
+    public void connectContainerToNetworks(String containerId, ContainerNetworkAccess access, Set<String> participants) {
         boolean internalOnly = access.internalOnly();
         Log.infof(
                 "Connecting container %s to networks (internet=%s, host=%s, federatedLearning=%s, internalOnly=%s)",
@@ -331,19 +304,11 @@ public class DockerNetworkService {
         }
 
         // Create networks based on the given network participants configuration
-        createDedicatedNetworkAndConnect(containerId, access);
+        createDedicatedNetworkAndConnect(containerId, access, participants);
     }
 
 
-    public void createDedicatedNetworkAndConnect(String containerId, ContainerNetworkAccess access) {
-        Set<String> participants = new LinkedHashSet<>();
-        // Only when the API is named for the dedicated network; otherwise the container reaches it
-        // over the configured networks and the dedicated one just isolates this container.
-        learningApi().ifPresent(participants::add);
-        if (access.federatedLearning()) {
-            participants.add(resolveController());
-            relay().ifPresent(participants::add);
-        }
+    public void createDedicatedNetworkAndConnect(String containerId, ContainerNetworkAccess access, Set<String> participants) {
         boolean internalOnly = access.internalOnly();
         // Network names are capped at 128 chars, we cut to 125 chars
         // Note: Linux kernel has a limit of 15 chars for the network interface name,
@@ -388,32 +353,6 @@ public class DockerNetworkService {
         }
     }
 
-
-    private Optional<String> relay() {
-        return containerConfig.network().relay()
-                .filter(participant -> !participant.isBlank())
-                .map(value -> resolveContainerName(value, "container.network.relay"));
-    }
-
-    private String resolveController() {
-        return containerConfig.network().controller()
-                .filter(participant -> !participant.isBlank())
-                .map(value -> resolveContainerName(value, "container.network.controller"))
-                .orElseThrow(() -> new IllegalStateException("Container requires federated learning access but "
-                        + "'container.network.controller' is not configured. "));
-    }
-
-    static String resolveContainerName(String endpoint, String property) {
-        if (endpoint.matches("[a-zA-Z0-9][a-zA-Z0-9_.-]*:[0-9]{1,5}")) {
-            int separator = endpoint.indexOf(':');
-            int port = Integer.parseInt(endpoint.substring(separator + 1));
-            if (port >= 1 && port <= 65535) {
-                return endpoint.substring(0, separator);
-            }
-        }
-        throw new IllegalStateException("Invalid container endpoint '" + endpoint + "' configured for " + property
-                + ". Expected format: <container>:<port> with valid port number.");
-    }
 
     private void removeUnwantedNetworks(String containerId) {
         var inspect = dockerClient.inspectContainerCmd(containerId).exec();

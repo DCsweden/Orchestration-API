@@ -4,7 +4,7 @@ import bio.cosy.featurecloud.orchestration.config.UpdaterConfig;
 import bio.cosy.featurecloud.orchestration.docker.LabelsHelper;
 import bio.cosy.featurecloud.orchestration.helper.VersionHelper;
 import bio.cosy.featurecloud.orchestration.service.OrchestrationAppFacade;
-import bio.cosy.featurecloud.orchestration.service.DockerPullService;
+import bio.cosy.featurecloud.orchestration.service.OrchestrationPullFacade;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
 import jakarta.ws.rs.BadRequestException;
@@ -25,7 +25,7 @@ public class MaintenanceBO {
     OrchestrationAppFacade orchestrationAppFacade;
 
     @Inject
-    DockerPullService dockerPullService;
+    OrchestrationPullFacade orchestrationPullFacade;
 
     @Inject
     UpdaterConfig config;
@@ -40,7 +40,7 @@ public class MaintenanceBO {
         checkBackupName(mode, backup);
         checkIfRunning();
         String image = config.imagePrefix() + ":" + version;
-        dockerPullService.loadUpdaterImage(image);
+        orchestrationPullFacade.loadUpdaterImage(image);
         return orchestrationAppFacade.startFlnet(image, directory,
                 LabelsHelper.createLabelsForMaintenance(directory, mode.name()), buildCommand(mode, directory, all, backup));
     }

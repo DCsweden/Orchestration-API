@@ -3,7 +3,7 @@ package bio.cosy.featurecloud.orchestration.api.orchestration.container;
 import bio.cosy.featurecloud.orchestration.api.orchestration.OrchestrationEntityStatus;
 import bio.cosy.featurecloud.orchestration.service.OrchestrationAppFacade;
 import bio.cosy.featurecloud.orchestration.service.DockerCleanupService;
-import bio.cosy.featurecloud.orchestration.service.DockerNetworkService;
+import bio.cosy.featurecloud.orchestration.service.OrchestrationNetworkFacade;
 import bio.cosy.featurecloud.orchestration.api.orchestration.container.dto.ContainerDTO;
 import io.quarkus.logging.Log;
 import io.smallrye.mutiny.Uni;
@@ -30,7 +30,7 @@ public class ContainerRunCleanupBO {
     DockerCleanupService dockerCleanupService;
 
     @Inject
-    DockerNetworkService dockerNetworkService;
+    OrchestrationNetworkFacade orchestrationNetworkFacade;
 
     @Inject
     ManagedExecutor executor;
@@ -72,7 +72,7 @@ public class ContainerRunCleanupBO {
                 Log.warnf(e, "Run cleanup failed for run %d (container %s): %s", run.getId(), run.getContainerId(), e.getMessage());
             }
         }
-        dockerNetworkService.removeOrphanedTrackedNetworks();
+        orchestrationNetworkFacade.removeOrphanedTrackedNetworks();
     }
 
     private void closeRun(ContainerRunEntity run) {

@@ -17,13 +17,13 @@ public class ContainerImageBO {
     @Inject
     ContainerRunImageAO containerRunImageAO;
 
-    public ContainerRunImageEntity savePulled(String imageName, String registry, boolean local) {
-        Optional<ContainerRunImageEntity> existing = containerRunImageAO.findAndUpdateLastCheckedByName(imageName, local);
+    public ContainerRunImageEntity savePulled(String imageName, String registry, ImagePullState pullState) {
+        Optional<ContainerRunImageEntity> existing = containerRunImageAO.findAndUpdateLastCheckedByName(imageName, pullState);
         if (existing.isPresent()) {
             Log.infof("Image %s already exists in DB, skipping creation", imageName);
             return existing.get();
         }
-        return containerRunImageAO.create(imageName, registry, local);
+        return containerRunImageAO.create(imageName, registry, pullState);
     }
 
     public void saveError(String imageName, String registry, Boolean local, String error) {

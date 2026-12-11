@@ -1,6 +1,7 @@
 package bio.cosy.featurecloud.orchestration.service;
 
 import bio.cosy.featurecloud.orchestration.config.ContainerConfig;
+import bio.cosy.featurecloud.orchestration.service.docker.DockerNetworkService;
 import com.github.dockerjava.api.DockerClient;
 import com.github.dockerjava.api.command.PullImageResultCallback;
 import com.github.dockerjava.api.exception.DockerException;

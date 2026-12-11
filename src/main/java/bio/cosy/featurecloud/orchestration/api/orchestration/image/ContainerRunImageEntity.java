@@ -26,6 +26,10 @@ public class ContainerRunImageEntity extends BaseEntity {
     @Column(name = "local_only")
     private Boolean localOnly;
 
+    @Enumerated(EnumType.STRING)
+    @Column(name = "pull_state")
+    private ImagePullState pullState;
+
     @Column(name = "registry")
     private String registry;
 

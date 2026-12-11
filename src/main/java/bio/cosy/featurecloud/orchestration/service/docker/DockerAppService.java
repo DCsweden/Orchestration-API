@@ -9,13 +9,15 @@ import bio.cosy.featurecloud.orchestration.config.ContainerConfig;
 import bio.cosy.featurecloud.orchestration.docker.DockerLabels;
 import bio.cosy.featurecloud.orchestration.docker.DockerVolumeType;
 import bio.cosy.featurecloud.orchestration.docker.LabelsHelper;
-import bio.cosy.featurecloud.orchestration.service.OrchestrationAppService;
+import bio.cosy.featurecloud.orchestration.service.interfaces.OrchestrationAppService;
 import bio.cosy.featurecloud.orchestration.service.docker.mapper.DockerContainerMapper;
 import com.github.dockerjava.api.DockerClient;
 import com.github.dockerjava.api.async.ResultCallback;
 import com.github.dockerjava.api.command.CreateContainerResponse;
 import com.github.dockerjava.api.command.PullImageResultCallback;
 import com.github.dockerjava.api.exception.ConflictException;
+import com.github.dockerjava.api.exception.NotFoundException;
+import com.github.dockerjava.api.exception.NotModifiedException;
 import com.github.dockerjava.api.model.*;
 import io.quarkus.logging.Log;
 import io.smallrye.common.annotation.Identifier;
@@ -48,7 +50,6 @@ public class DockerAppService implements OrchestrationAppService {
     DockerContainerMapper containerMapper;
 
 
-    @Override
     public void loadApplicationImage(String imageName) throws Exception {
         Log.infof("Pulling Docker image: %s", imageName);
         try {
@@ -69,7 +70,7 @@ public class DockerAppService implements OrchestrationAppService {
             dockerClient.removeContainerCmd(containerId).exec();
             Log.infof("Successfully removed container: %s", containerId);
             return true;
-        } catch (com.github.dockerjava.api.exception.NotFoundException e) {
+        } catch (NotFoundException e) {
             Log.warnf("Container %s is already removed", containerId);
             return true;
         } catch (ConflictException e) {
@@ -89,7 +90,7 @@ public class DockerAppService implements OrchestrationAppService {
         for (int second = 0; second < REMOVAL_WAIT_SECONDS; second++) {
             try {
                 dockerClient.inspectContainerCmd(containerId).exec();
-            } catch (com.github.dockerjava.api.exception.NotFoundException e) {
+            } catch (NotFoundException e) {
                 Log.infof("Container %s was removed", containerId);
                 return true;
             }
@@ -110,9 +111,9 @@ public class DockerAppService implements OrchestrationAppService {
         try {
             dockerClient.stopContainerCmd(containerId).exec();
             Log.infof("Container stopped successfully: %s", containerId);
-        } catch (com.github.dockerjava.api.exception.NotModifiedException e) {
+        } catch (NotModifiedException e) {
             Log.warnf("Container %s is already stopped", containerId);
-        } catch (com.github.dockerjava.api.exception.NotFoundException e) {
+        } catch (NotFoundException e) {
             Log.warnf("Container %s is already removed", containerId);
         } catch (Exception e) {
             Log.errorf(e, "Failed to stop container %s", containerId);
@@ -148,7 +149,7 @@ public class DockerAppService implements OrchestrationAppService {
     public Optional<ContainerDTO> findInspected(String containerId) {
         try {
             return Optional.of(containerMapper.mapInspectToDTO(dockerClient.inspectContainerCmd(containerId).exec()));
-        } catch (com.github.dockerjava.api.exception.NotFoundException e) {
+        } catch (NotFoundException e) {
             return Optional.empty();
         }
     }

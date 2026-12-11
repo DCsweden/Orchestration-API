@@ -24,7 +24,7 @@ public class DockerCleanupService {
     OrchestrationAppFacade orchestrationAppFacade;
 
     @Inject
-    DockerNetworkService dockerNetworkService;
+    OrchestrationNetworkFacade orchestrationNetworkFacade;
 
     @Inject
     DockerNetworkExternalDBService dockerNetworkExternalDBService;
@@ -65,7 +65,7 @@ public class DockerCleanupService {
             container = orchestrationAppFacade.loadById(containerId);
         } catch (NotFoundException e) {
             Log.warnf("Skipping cleanup: container=%s system_name=%s is already removed", containerId, NamingService.getSystemName());
-            dockerNetworkService.removeDedicatedNetworksOf(containerId);
+            orchestrationNetworkFacade.removeDedicatedNetworksOf(containerId);
             containerRunAO.markRemoved(containerId);
             if (removeVolumes) {
                 removeTrackedVolumes(containerId);
@@ -116,7 +116,7 @@ public class DockerCleanupService {
 
     public void releaseNetworks(String containerId) {
         dockerNetworkExternalDBService.removeForwarder(containerId);
-        dockerNetworkService.removeDedicatedNetwork(containerId);
+        orchestrationNetworkFacade.removeDedicatedNetwork(containerId);
     }
 
     public void cleanupWorkflow(Long workflowId) {

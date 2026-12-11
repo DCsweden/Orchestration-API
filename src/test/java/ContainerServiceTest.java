@@ -23,7 +23,7 @@ import static org.junit.jupiter.api.Assertions.fail;
 public class ContainerServiceTest {
 
     private static final String TEST_IMAGE = "nginx:alpine";
-    private static String containerId;
+    protected static String containerId;
 
     @Test
     @Order(1)

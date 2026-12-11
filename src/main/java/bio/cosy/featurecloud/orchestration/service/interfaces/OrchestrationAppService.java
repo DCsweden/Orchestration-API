@@ -1,4 +1,4 @@
-package bio.cosy.featurecloud.orchestration.service;
+package bio.cosy.featurecloud.orchestration.service.interfaces;
 
 import bio.cosy.featurecloud.orchestration.api.orchestration.container.StartAppDTO;
 import bio.cosy.featurecloud.orchestration.api.orchestration.container.StartPipelineDTO;
@@ -10,9 +10,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 
-public interface OrchestrationAppService {
-
-    void loadApplicationImage(String imageName) throws Exception;
+public interface OrchestrationAppService extends OrchestrationService {
 
     ContainerDTO startApplication(StartAppDTO dto);
 

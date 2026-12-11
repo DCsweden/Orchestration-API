@@ -12,12 +12,13 @@ import java.util.Optional;
 public class ContainerRunImageAO implements PanacheRepository<ContainerRunImageEntity> {
 
     @Transactional
-    public ContainerRunImageEntity create(String name, String registry, Boolean localOnly) {
+    public ContainerRunImageEntity create(String name, String registry, ImagePullState pullState) {
         ContainerRunImageEntity image = new ContainerRunImageEntity();
         image.setName(name);
         image.setRemoved(false);
         image.setRegistry(registry);
-        image.setLocalOnly(localOnly);
+        image.setLocalOnly(pullState == ImagePullState.LOCAL);
+        image.setPullState(pullState);
         image.setLastChecked(new Date());
         persist(image);
         return image;
@@ -41,11 +42,12 @@ public class ContainerRunImageAO implements PanacheRepository<ContainerRunImageE
     }
 
     @Transactional
-    public Optional<ContainerRunImageEntity> findAndUpdateLastCheckedByName(String imageName, Boolean localOnly) {
+    public Optional<ContainerRunImageEntity> findAndUpdateLastCheckedByName(String imageName, ImagePullState pullState) {
         Optional<ContainerRunImageEntity> image = findLockedByName(imageName);
         image.ifPresent(existing -> {
             existing.setLastChecked(new Date());
-            existing.setLocalOnly(localOnly);
+            existing.setLocalOnly(pullState == ImagePullState.LOCAL);
+            existing.setPullState(pullState);
             existing.setError(null);
             existing.setRemoved(false);
         });

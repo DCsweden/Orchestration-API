@@ -4,7 +4,7 @@ import bio.cosy.featurecloud.orchestration.api.logging.ContainerLogBO;
 import bio.cosy.featurecloud.orchestration.config.ContainerConfig;
 import bio.cosy.featurecloud.orchestration.service.OrchestrationAppFacade;
 import bio.cosy.featurecloud.orchestration.service.DockerCleanupService;
-import bio.cosy.featurecloud.orchestration.service.DockerNetworkService;
+import bio.cosy.featurecloud.orchestration.service.OrchestrationNetworkFacade;
 import bio.cosy.featurecloud.orchestration.api.orchestration.container.dto.ContainerDTO;
 import io.quarkus.logging.Log;
 import io.quarkus.runtime.ShutdownEvent;
@@ -26,7 +26,7 @@ public class ContainerLifecycleBO {
     DockerCleanupService dockerCleanupService;
 
     @Inject
-    DockerNetworkService dockerNetworkService;
+    OrchestrationNetworkFacade orchestrationNetworkFacade;
 
     @Inject
     ContainerRunAO containerRunAO;
@@ -103,7 +103,7 @@ public class ContainerLifecycleBO {
     }
 
     public void markGone(String containerId) {
-        dockerNetworkService.removeDedicatedNetworksOf(containerId);
+        orchestrationNetworkFacade.removeDedicatedNetworksOf(containerId);
         containerRunAO.markRemoved(containerId);
     }
 }
