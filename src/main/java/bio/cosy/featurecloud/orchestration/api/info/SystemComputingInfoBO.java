@@ -1,7 +1,6 @@
 package bio.cosy.featurecloud.orchestration.api.info;
 
-import bio.cosy.featurecloud.orchestration.service.DockerOrchestration;
-import com.github.dockerjava.api.model.*;
+import bio.cosy.featurecloud.orchestration.service.OrchestrationInfoFacade;
 import com.sun.management.OperatingSystemMXBean;
 import io.quarkus.logging.Log;
 import jakarta.enterprise.context.ApplicationScoped;
@@ -26,29 +25,27 @@ public class SystemComputingInfoBO {
     private static final long COMMAND_TIMEOUT_SECONDS = 5;
 
     @Inject
-    DockerOrchestration dockerOrchestration;
+    OrchestrationInfoFacade orchestrationInfoFacade;
 
     public SystemComputingInfoDTO get() {
         SystemComputingInfoDTO result = new SystemComputingInfoDTO();
 
-        Info dockerInfo = null;
-        List<Statistics> containerStats = null;
+        RuntimeResourcesDTO resources = null;
         try {
-            dockerInfo = dockerOrchestration.getInfo();
-            containerStats = dockerOrchestration.loadRunningContainerStats();
+            resources = orchestrationInfoFacade.loadResources();
         } catch (Exception e) {
-            Log.warn("Could not retrieve Docker info, falling back entirely to native container metrics.", e);
+            Log.warn("Could not retrieve container runtime resources, falling back entirely to native metrics.", e);
         }
 
-        result.setCpuDetails(getCpuDetails(dockerInfo, containerStats));
-        result.setRamDetails(getRamDetails(dockerInfo, containerStats));
+        result.setCpuDetails(getCpuDetails(resources));
+        result.setRamDetails(getRamDetails(resources));
 
         result.setGPU(getGpuDetails());
 
         return result;
     }
 
-    public CpuComputingInfoDTO getCpuDetails(Info dockerInfo, List<Statistics> containerStats) {
+    public CpuComputingInfoDTO getCpuDetails(RuntimeResourcesDTO resources) {
         CpuComputingInfoDTO dto = new CpuComputingInfoDTO();
         String os = System.getProperty("os.name").toLowerCase();
         dto.setArchitecture(System.getProperty("os.arch"));
@@ -85,18 +82,18 @@ public class SystemComputingInfoBO {
             dto.setModelName("Failed to get CPU: " + e.getMessage());
         }
 
-        if (dockerInfo != null && dockerInfo.getNCPU() != null) {
-            dto.setLogicalCores(dockerInfo.getNCPU());
+        if (resources != null && resources.getCores() != null) {
+            dto.setLogicalCores(resources.getCores());
         } else {
             dto.setLogicalCores(nativeCoreCount);
         }
 
         int cores = dto.getLogicalCores();
         double usedCores;
-        if (containerStats != null) {
-            usedCores = containerStats.stream().mapToDouble(stats -> containerCpuCores(stats, cores)).sum();
+        if (resources != null && resources.getUsedCores() != null) {
+            usedCores = resources.getUsedCores();
         } else {
-            // without Docker: load of the JVM host, unknown on first call
+            // without runtime usage: load of the JVM host, unknown on first call
             double load = ManagementFactory.getPlatformMXBean(OperatingSystemMXBean.class).getCpuLoad();
             usedCores = Math.max(0, load) * cores;
         }
@@ -110,7 +107,7 @@ public class SystemComputingInfoBO {
     }
 
 
-    public RamComputingInfoDTO getRamDetails(Info dockerInfo, List<Statistics> containerStats) {
+    public RamComputingInfoDTO getRamDetails(RuntimeResourcesDTO resources) {
         RamComputingInfoDTO dto = new RamComputingInfoDTO();
         boolean linux = isLinux();
 
@@ -140,11 +137,10 @@ public class SystemComputingInfoBO {
 
         double totalGb = nativeTotalGb;
         double availableGb = nativeAvailableGb;
-        if (dockerInfo != null && dockerInfo.getMemTotal() != null && containerStats != null) {
-            totalGb = bytesToGb(dockerInfo.getMemTotal());
-            double containerUsedGb = bytesToGb(containerStats.stream().mapToLong(this::containerMemoryBytes).sum());
-            availableGb = totalGb - containerUsedGb;
-            if (linux && nativeAvailableGb > 0) {
+        if (resources != null && resources.getMemoryBytes() != null && resources.getUsedMemoryBytes() != null) {
+            totalGb = bytesToGb(resources.getMemoryBytes());
+            availableGb = totalGb - bytesToGb(resources.getUsedMemoryBytes());
+            if (resources.isHostLocal() && linux && nativeAvailableGb > 0) {
                 availableGb = Math.min(availableGb, nativeAvailableGb);
             }
         }
@@ -203,40 +199,6 @@ public class SystemComputingInfoBO {
         } finally {
             Files.deleteIfExists(output);
         }
-    }
-
-    private double containerCpuCores(Statistics stats, int fallbackCores) {
-        CpuStatsConfig cpu = stats.getCpuStats();
-        CpuStatsConfig preCpu = stats.getPreCpuStats();
-        if (cpu == null || preCpu == null || cpu.getCpuUsage() == null || preCpu.getCpuUsage() == null
-                || cpu.getCpuUsage().getTotalUsage() == null || preCpu.getCpuUsage().getTotalUsage() == null
-                || cpu.getSystemCpuUsage() == null || preCpu.getSystemCpuUsage() == null) {
-            return 0;
-        }
-        long cpuDelta = cpu.getCpuUsage().getTotalUsage() - preCpu.getCpuUsage().getTotalUsage();
-        long systemDelta = cpu.getSystemCpuUsage() - preCpu.getSystemCpuUsage();
-        if (cpuDelta <= 0 || systemDelta <= 0) {
-            return 0;
-        }
-        long onlineCpus = cpu.getOnlineCpus() != null ? cpu.getOnlineCpus() : fallbackCores;
-        return (double) cpuDelta / systemDelta * onlineCpus;
-    }
-
-
-    private long containerMemoryBytes(Statistics stats) {
-        MemoryStatsConfig memory = stats.getMemoryStats();
-        if (memory == null || memory.getUsage() == null) {
-            return 0;
-        }
-        long usage = memory.getUsage();
-        StatsConfig details = memory.getStats();
-        if (details != null) {
-            Long inactiveFile = details.getInactiveFile() != null ? details.getInactiveFile() : details.getTotalInactiveFile();
-            if (inactiveFile != null && inactiveFile < usage) {
-                return usage - inactiveFile;
-            }
-        }
-        return usage;
     }
 
     private String linuxCpuName(Map<String, String> cpuInfo) {

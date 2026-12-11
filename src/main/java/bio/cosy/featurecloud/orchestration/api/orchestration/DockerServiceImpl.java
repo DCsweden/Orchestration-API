@@ -1,7 +1,7 @@
 package bio.cosy.featurecloud.orchestration.api.orchestration;
 
 import bio.cosy.featurecloud.orchestration.service.DockerCleanupService;
-import bio.cosy.featurecloud.orchestration.service.DockerOrchestration;
+import bio.cosy.featurecloud.orchestration.service.docker.DockerInfoService;
 import bio.cosy.featurecloud.orchestration.service.DockerRegistryService;
 import com.github.dockerjava.api.exception.NotModifiedException;
 import com.github.dockerjava.api.model.Info;
@@ -16,7 +16,7 @@ import static jakarta.ws.rs.core.Response.Status.INTERNAL_SERVER_ERROR;
 public class DockerServiceImpl implements DockerService {
 
     @Inject
-    DockerOrchestration dockerOrchestration;
+    DockerInfoService dockerInfoService;
 
     @Inject
     DockerCleanupService dockerCleanupService;
@@ -26,7 +26,7 @@ public class DockerServiceImpl implements DockerService {
 
     @Override
     public Info getInfo() {
-        return dockerOrchestration.getInfo();
+        return dockerInfoService.getInfo();
     }
 
     @Override

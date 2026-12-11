@@ -1,9 +1,12 @@
+import bio.cosy.featurecloud.orchestration.api.info.RuntimeResourcesDTO;
 import bio.cosy.featurecloud.orchestration.api.orchestration.container.StartAppDTO;
+import bio.cosy.featurecloud.orchestration.service.OrchestrationInfoFacade;
 import bio.cosy.featurecloud.orchestration.api.orchestration.container.dto.CreateContainerResponseDTO;
 import io.quarkus.test.junit.QuarkusTest;
 import io.quarkus.test.common.QuarkusTestResource;
 import io.restassured.http.ContentType;
 import io.restassured.response.Response;
+import jakarta.inject.Inject;
 import jakarta.transaction.Transactional;
 import org.junit.jupiter.api.*;
 
@@ -23,6 +26,9 @@ import static org.junit.jupiter.api.Assertions.fail;
 public class ContainerServiceTest {
 
     private static final String TEST_IMAGE = "nginx:alpine";
+
+    @Inject
+    OrchestrationInfoFacade orchestrationInfoFacade;
     protected static String containerId;
 
     @Test
@@ -158,5 +164,20 @@ public class ContainerServiceTest {
                     .then()
                     .statusCode(200);
         }
+    }
+
+    // capacity comes from the runtime itself, not from the native fallback
+    @Test
+    @Order(9)
+    public void testRuntimeResources() {
+        RuntimeResourcesDTO resources = orchestrationInfoFacade.loadResources();
+        Assertions.assertTrue(resources.getCores() > 0);
+        Assertions.assertTrue(resources.getMemoryBytes() > 0);
+
+        given()
+                .when().get("/info/computing")
+                .then()
+                .statusCode(200)
+                .body("cpuDetails.logicalCores", equalTo(resources.getCores()));
     }
 }
