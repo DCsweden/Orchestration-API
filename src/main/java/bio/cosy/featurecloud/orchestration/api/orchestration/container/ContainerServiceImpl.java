@@ -2,7 +2,7 @@ package bio.cosy.featurecloud.orchestration.api.orchestration.container;
 
 import bio.cosy.featurecloud.orchestration.api.orchestration.container.dto.ContainerDTO;
 import bio.cosy.featurecloud.orchestration.api.orchestration.container.dto.CreateContainerResponseDTO;
-import bio.cosy.featurecloud.orchestration.service.DockerCleanupService;
+import bio.cosy.featurecloud.orchestration.service.OrchestrationCleanupFacade;
 import bio.cosy.featurecloud.orchestration.api.logging.ContainerLogAO;
 import bio.cosy.featurecloud.orchestration.api.logging.ContainerLogDTO;
 import bio.cosy.featurecloud.orchestration.config.ContainerConfig;
@@ -38,7 +38,7 @@ public class ContainerServiceImpl implements ContainerService {
     ContainerPipelineBO pipelineBO;
 
     @Inject
-    DockerCleanupService dockerCleanupService;
+    OrchestrationCleanupFacade orchestrationCleanupFacade;
 
     @Inject
     ContainerRunCleanupBO runCleanupBO;
@@ -158,7 +158,7 @@ public class ContainerServiceImpl implements ContainerService {
     @Override
     public Response cleanupWorkflow(String containerId, boolean cleanup) {
         try {
-            dockerCleanupService.cleanupContainer(containerId, cleanup);
+            orchestrationCleanupFacade.cleanupContainer(containerId, cleanup);
             return Response.ok().build();
         } catch (NotFoundException e) {
             return Response.ok().build();

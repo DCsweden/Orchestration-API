@@ -1,24 +1,25 @@
 package bio.cosy.featurecloud.orchestration.service;
 
 import bio.cosy.featurecloud.orchestration.api.orchestration.container.ContainerRunAO;
+import bio.cosy.featurecloud.orchestration.api.orchestration.container.dto.ContainerDTO;
+import bio.cosy.featurecloud.orchestration.api.orchestration.container.dto.ContainerState;
 import bio.cosy.featurecloud.orchestration.api.orchestration.image.ContainerRunImageAO;
 import bio.cosy.featurecloud.orchestration.api.orchestration.volume.ContainerRunVolumeAO;
 import bio.cosy.featurecloud.orchestration.docker.DockerLabels;
 import bio.cosy.featurecloud.orchestration.docker.LabelsHelper;
 import bio.cosy.featurecloud.orchestration.helper.NamingService;
-import bio.cosy.featurecloud.orchestration.service.OrchestrationAppFacade;
-import bio.cosy.featurecloud.orchestration.api.orchestration.container.dto.ContainerDTO;
-import bio.cosy.featurecloud.orchestration.api.orchestration.container.dto.ContainerState;
-import com.github.dockerjava.api.DockerClient;
+import bio.cosy.featurecloud.orchestration.service.interfaces.OrchestrationCleanupService;
 import io.quarkus.logging.Log;
 import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.enterprise.inject.Typed;
 import jakarta.inject.Inject;
 import jakarta.ws.rs.NotFoundException;
 
 import java.util.List;
 
 @ApplicationScoped
-public class DockerCleanupService {
+@Typed(OrchestrationCleanupFacade.class)
+public class OrchestrationCleanupFacade extends OrchestrationRuntime<OrchestrationCleanupService> implements OrchestrationCleanupService {
 
     @Inject
     OrchestrationAppFacade orchestrationAppFacade;
@@ -33,9 +34,6 @@ public class DockerCleanupService {
     DockerVolumeService dockerVolumeService;
 
     @Inject
-    DockerClient dockerClient;
-
-    @Inject
     ContainerRunAO containerRunAO;
 
     @Inject
@@ -44,17 +42,13 @@ public class DockerCleanupService {
     @Inject
     ContainerRunVolumeAO containerRunVolumeAO;
 
-    public void removeImage(String name) {
-        try {
-            dockerClient.removeImageCmd(name).withForce(true).exec();
+    @Override
+    public boolean removeImage(String name) {
+        boolean removed = runtime.removeImage(name);
+        if (removed) {
             containerRunImageAO.markRemoved(name);
-            Log.infof("Removed image %s", name);
-        } catch (com.github.dockerjava.api.exception.NotFoundException e) {
-            containerRunImageAO.markRemoved(name);
-            Log.infof("Image %s is already removed", name);
-        } catch (Exception e) {
-            Log.warnf("Failed to remove image %s: %s", name, e.getMessage());
         }
+        return removed;
     }
 
     // stops and removes the container with its dedicated networks and updates its run;

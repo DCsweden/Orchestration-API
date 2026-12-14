@@ -1,6 +1,6 @@
 package bio.cosy.featurecloud.orchestration.api.orchestration.workflow;
 
-import bio.cosy.featurecloud.orchestration.service.DockerCleanupService;
+import bio.cosy.featurecloud.orchestration.service.OrchestrationCleanupFacade;
 import bio.cosy.featurecloud.orchestration.api.orchestration.container.ContainerLifecycleBO;
 import bio.cosy.featurecloud.orchestration.api.orchestration.container.ContainerRunAO;
 import bio.cosy.featurecloud.orchestration.api.orchestration.container.ContainerRunEntity;
@@ -43,7 +43,7 @@ public class WorkflowNodeBO {
     ContainerLifecycleBO containerLifecycleBO;
 
     @Inject
-    DockerCleanupService dockerCleanupService;
+    OrchestrationCleanupFacade orchestrationCleanupFacade;
 
     @Inject
     OrchestrationNetworkFacade orchestrationNetworkFacade;
@@ -142,6 +142,6 @@ public class WorkflowNodeBO {
 
     public void stopContainerStep(String step, boolean removeVolumes) {
         orchestrationAppFacade.listByLabels(LabelsHelper.createLabelsForStepSearch(step))
-                .forEach(container -> dockerCleanupService.cleanupContainer(container.getId(), removeVolumes));
+                .forEach(container -> orchestrationCleanupFacade.cleanupContainer(container.getId(), removeVolumes));
     }
 }

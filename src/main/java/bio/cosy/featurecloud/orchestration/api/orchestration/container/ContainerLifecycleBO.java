@@ -3,7 +3,7 @@ package bio.cosy.featurecloud.orchestration.api.orchestration.container;
 import bio.cosy.featurecloud.orchestration.api.logging.ContainerLogBO;
 import bio.cosy.featurecloud.orchestration.config.ContainerConfig;
 import bio.cosy.featurecloud.orchestration.service.OrchestrationAppFacade;
-import bio.cosy.featurecloud.orchestration.service.DockerCleanupService;
+import bio.cosy.featurecloud.orchestration.service.OrchestrationCleanupFacade;
 import bio.cosy.featurecloud.orchestration.service.OrchestrationNetworkFacade;
 import bio.cosy.featurecloud.orchestration.api.orchestration.container.dto.ContainerDTO;
 import io.quarkus.logging.Log;
@@ -23,7 +23,7 @@ public class ContainerLifecycleBO {
     OrchestrationAppFacade orchestrationAppFacade;
 
     @Inject
-    DockerCleanupService dockerCleanupService;
+    OrchestrationCleanupFacade orchestrationCleanupFacade;
 
     @Inject
     OrchestrationNetworkFacade orchestrationNetworkFacade;
@@ -48,7 +48,7 @@ public class ContainerLifecycleBO {
         }
         for (ContainerRunEntity containerRun : containerRunAO.findStarted()) {
             try {
-                dockerCleanupService.cleanupContainer(containerRun.getContainerId(), true);
+                orchestrationCleanupFacade.cleanupContainer(containerRun.getContainerId(), true);
             } catch (Exception e) {
                 Log.errorf(e, "Failed to stop container %s during shutdown", containerRun.getContainerId());
             }
@@ -61,7 +61,7 @@ public class ContainerLifecycleBO {
                 .distinct()
                 .forEach(containerId -> {
                     Log.infof("Removing leftover container %s (name %s)", containerId, containerName);
-                    dockerCleanupService.cleanupContainer(containerId, true);
+                    orchestrationCleanupFacade.cleanupContainer(containerId, true);
                 });
     }
 
@@ -81,7 +81,7 @@ public class ContainerLifecycleBO {
     public void abortStart(Long runId, String containerName) {
         try {
             containerRunBO.findContainerIdByDatabaseOrLabel(runId, containerName)
-                    .ifPresent(containerId -> dockerCleanupService.cleanupContainer(containerId, false));
+                    .ifPresent(containerId -> orchestrationCleanupFacade.cleanupContainer(containerId, false));
         } catch (Exception e) {
             Log.errorf(e, "Failed to remove the container of aborted run %d", runId);
         }
@@ -96,9 +96,9 @@ public class ContainerLifecycleBO {
             return;
         }
         if (type.map(ContainerRunType.PIPELINE::equals).orElse(true)) {
-            dockerCleanupService.cleanupContainer(containerId, true);
+            orchestrationCleanupFacade.cleanupContainer(containerId, true);
         } else {
-            dockerCleanupService.releaseNetworks(containerId);
+            orchestrationCleanupFacade.releaseNetworks(containerId);
         }
     }
 

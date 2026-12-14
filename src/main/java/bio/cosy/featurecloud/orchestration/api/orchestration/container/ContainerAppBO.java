@@ -1,6 +1,6 @@
 package bio.cosy.featurecloud.orchestration.api.orchestration.container;
 
-import bio.cosy.featurecloud.orchestration.service.DockerCleanupService;
+import bio.cosy.featurecloud.orchestration.service.OrchestrationCleanupFacade;
 import bio.cosy.featurecloud.orchestration.api.orchestration.image.ContainerRunImageEntity;
 import bio.cosy.featurecloud.orchestration.docker.ContainerNetworkAccess;
 import bio.cosy.featurecloud.orchestration.docker.LabelsHelper;
@@ -34,7 +34,7 @@ public class ContainerAppBO {
     ContainerLifecycleBO containerLifecycleBO;
 
     @Inject
-    DockerCleanupService dockerCleanupService;
+    OrchestrationCleanupFacade orchestrationCleanupFacade;
 
     @Inject
     ManagedExecutor executor;
@@ -70,7 +70,7 @@ public class ContainerAppBO {
     public void stopContainers(List<String> containerIds, boolean removeVolumes) {
         executor.execute(() -> containerIds.forEach(containerId -> {
             try {
-                dockerCleanupService.cleanupContainer(containerId, removeVolumes);
+                orchestrationCleanupFacade.cleanupContainer(containerId, removeVolumes);
             } catch (Exception e) {
                 Log.errorf("Failed to stop container %s: %s", containerId, e.getMessage());
             }

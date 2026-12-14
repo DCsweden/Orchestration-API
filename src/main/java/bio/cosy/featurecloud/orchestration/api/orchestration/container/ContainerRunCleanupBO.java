@@ -2,7 +2,7 @@ package bio.cosy.featurecloud.orchestration.api.orchestration.container;
 
 import bio.cosy.featurecloud.orchestration.api.orchestration.OrchestrationEntityStatus;
 import bio.cosy.featurecloud.orchestration.service.OrchestrationAppFacade;
-import bio.cosy.featurecloud.orchestration.service.DockerCleanupService;
+import bio.cosy.featurecloud.orchestration.service.OrchestrationCleanupFacade;
 import bio.cosy.featurecloud.orchestration.service.OrchestrationNetworkFacade;
 import bio.cosy.featurecloud.orchestration.api.orchestration.container.dto.ContainerDTO;
 import io.quarkus.logging.Log;
@@ -27,7 +27,7 @@ public class ContainerRunCleanupBO {
     OrchestrationAppFacade orchestrationAppFacade;
 
     @Inject
-    DockerCleanupService dockerCleanupService;
+    OrchestrationCleanupFacade orchestrationCleanupFacade;
 
     @Inject
     OrchestrationNetworkFacade orchestrationNetworkFacade;
@@ -84,7 +84,7 @@ public class ContainerRunCleanupBO {
             return;
         }
         Log.infof("Removing container %s of closed run %d", run.getContainerId(), run.getId());
-        dockerCleanupService.cleanupContainer(run.getContainerId(), true);
+        orchestrationCleanupFacade.cleanupContainer(run.getContainerId(), true);
     }
 
     private void syncOpenRun(ContainerRunEntity run) {

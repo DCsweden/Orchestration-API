@@ -1,6 +1,6 @@
 package bio.cosy.featurecloud.orchestration.api.orchestration;
 
-import bio.cosy.featurecloud.orchestration.service.DockerCleanupService;
+import bio.cosy.featurecloud.orchestration.service.OrchestrationCleanupFacade;
 import bio.cosy.featurecloud.orchestration.service.OrchestrationInfoFacade;
 import bio.cosy.featurecloud.orchestration.api.info.ContainerRuntimeInfoDTO;
 import bio.cosy.featurecloud.orchestration.service.DockerRegistryService;
@@ -19,7 +19,7 @@ public class DockerServiceImpl implements DockerService {
     OrchestrationInfoFacade orchestrationInfoFacade;
 
     @Inject
-    DockerCleanupService dockerCleanupService;
+    OrchestrationCleanupFacade orchestrationCleanupFacade;
 
     @Inject
     DockerRegistryService dockerRegistryService;
@@ -46,14 +46,14 @@ public class DockerServiceImpl implements DockerService {
 
     @Override
     public Response removeLocalImage(String name) {
-        dockerCleanupService.removeImage(name);
+        orchestrationCleanupFacade.removeImage(name);
         return Response.noContent().build();
     }
 
     @Override
     public Response cleanupWorkflow(Long workflowId) {
         try {
-            dockerCleanupService.cleanupWorkflow(workflowId);
+            orchestrationCleanupFacade.cleanupWorkflow(workflowId);
             return Response.ok().build();
         } catch (NotModifiedException e) {
             return Response.ok().build();
@@ -67,7 +67,7 @@ public class DockerServiceImpl implements DockerService {
     @Override
     public Response cleanupWorkflowNode(Long workflowNodeId) {
         try {
-            dockerCleanupService.cleanupWorkflowNode(workflowNodeId);
+            orchestrationCleanupFacade.cleanupWorkflowNode(workflowNodeId);
             return Response.ok().build();
         } catch (NotModifiedException e) {
             return Response.ok().build();
