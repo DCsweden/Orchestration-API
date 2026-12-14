@@ -15,12 +15,7 @@ import java.util.Set;
 @Typed(OrchestrationNetworkFacade.class)
 public class OrchestrationNetworkFacade extends OrchestrationRuntime<OrchestrationNetworkService> implements OrchestrationNetworkService {
 
-    /**
-     * Fails fast when the requested access cannot be granted with the current configuration, so
-     * that a container is never created just to be left without the network it needs.
-     *
-     * @param access the network capabilities the container is about to be started with
-     */
+
     public void ensureAccessIsConfigured(ContainerNetworkAccess access) {
         requireLearningApiReachable();
         if (access.federatedLearning()) {
@@ -51,6 +46,11 @@ public class OrchestrationNetworkFacade extends OrchestrationRuntime<Orchestrati
     @Override
     public int removeOrphanedTrackedNetworks() {
         return runtime.removeOrphanedTrackedNetworks();
+    }
+
+    @Override
+    public int removeOrphanedDedicatedNetworks() {
+        return runtime.removeOrphanedDedicatedNetworks();
     }
 
     private Set<String> participantsOf(ContainerNetworkAccess access) {

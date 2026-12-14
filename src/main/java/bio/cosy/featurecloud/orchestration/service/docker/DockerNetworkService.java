@@ -3,7 +3,6 @@ package bio.cosy.featurecloud.orchestration.service.docker;
 import bio.cosy.featurecloud.orchestration.api.orchestration.OrchestrationEntityStatus;
 import bio.cosy.featurecloud.orchestration.api.orchestration.network.ContainerRunNetworkAO;
 import bio.cosy.featurecloud.orchestration.config.ContainerConfig;
-import bio.cosy.featurecloud.orchestration.config.ContainerRuntime;
 import bio.cosy.featurecloud.orchestration.docker.ContainerNetworkAccess;
 import bio.cosy.featurecloud.orchestration.service.interfaces.OrchestrationNetworkService;
 import com.github.dockerjava.api.DockerClient;
@@ -13,10 +12,8 @@ import com.github.dockerjava.api.exception.NotFoundException;
 import com.github.dockerjava.api.model.ContainerNetwork;
 import com.github.dockerjava.api.model.Network;
 import io.quarkus.logging.Log;
-import io.quarkus.runtime.StartupEvent;
 import io.smallrye.common.annotation.Identifier;
 import jakarta.enterprise.context.ApplicationScoped;
-import jakarta.enterprise.event.Observes;
 import jakarta.enterprise.inject.Default;
 import jakarta.inject.Inject;
 
@@ -43,27 +40,6 @@ public class DockerNetworkService implements OrchestrationNetworkService {
     @Inject
     ContainerRunNetworkAO containerRunNetworkAO;
 
-    void onStartup(@Observes StartupEvent event) {
-        if (containerConfig.runtime() != ContainerRuntime.DOCKER) {
-            return;
-        }
-        if (!containerConfig.network().cleanupOrphans()) {
-            Log.info("Orphaned dedicated network cleanup is disabled");
-            return;
-        }
-        try {
-            removeOrphanedDedicatedNetworks();
-        } catch (Exception ex) {
-            // Docker being unreachable must not keep the API from starting
-            Log.warnf(ex, "Failed to remove orphaned dedicated networks: %s", ex.getMessage());
-        }
-    }
-
-    /**
-     * Finds all Docker networks that match the configured network names
-     *
-     * @return List of matching Docker networks
-     */
     public List<Network> findNetworksByConfiguredNames() {
         var networkNames = containerConfig.network().names();
         if (networkNames.isPresent() && !networkNames.get().isEmpty()) {
@@ -81,24 +57,11 @@ public class DockerNetworkService implements OrchestrationNetworkService {
         return List.of();
     }
 
-    /**
-     * Connects a container to a specific Docker network
-     *
-     * @param containerId ID of the container to connect
-     * @param networkName Name of the network to connect to
-     */
+
     public void connectContainerToNetwork(String containerId, String networkName) {
         connectContainerToNetwork(containerId, networkName, List.of());
     }
 
-    /**
-     * Connects a container to a specific Docker network, optionally registering additional DNS
-     * aliases for it on that network.
-     *
-     * @param containerId ID of the container to connect
-     * @param networkName Name of the network to connect to
-     * @param aliases     extra DNS names the container should answer to on that network
-     */
     public void connectContainerToNetwork(String containerId, String networkName, List<String> aliases) {
         try {
             Log.infof("Connecting container %s to network %s (aliases=%s)", containerId, networkName, aliases);
@@ -122,13 +85,6 @@ public class DockerNetworkService implements OrchestrationNetworkService {
         }
     }
 
-    /**
-     * Removes every network that was created exclusively for the given container. The configured
-     * shared networks and docker's own predefined networks are kept, everything else is emptied of
-     * its remaining participants and then deleted.
-     *
-     * @param containerId ID of the container whose dedicated networks should be removed
-     */
     @Override
     public void removeDedicatedNetwork(String containerId) {
         Log.infof("Removing dedicated networks for container %s", containerId);
@@ -172,6 +128,7 @@ public class DockerNetworkService implements OrchestrationNetworkService {
         }
     }
 
+    @Override
     public int removeOrphanedDedicatedNetworks() {
         int removed = 0;
         for (Network network : dockerClient.listNetworksCmd().exec()) {
@@ -253,13 +210,7 @@ public class DockerNetworkService implements OrchestrationNetworkService {
         }
     }
 
-    /**
-     * Connects a container to all configured Docker networks and creates a dedicated network.
-     *
-     * @param containerId ID of the container to connect
-     * @param access       the network capabilities the container was started with
-     * @param participants containers that join the dedicated network
-     */
+
     @Override
     public void connectContainerToNetworks(String containerId, ContainerNetworkAccess access, Set<String> participants) {
         boolean internalOnly = access.internalOnly();
