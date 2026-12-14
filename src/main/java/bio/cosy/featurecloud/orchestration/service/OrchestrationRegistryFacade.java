@@ -4,36 +4,29 @@ import bio.cosy.featurecloud.orchestration.api.orchestration.RegistryImagesDTO;
 import bio.cosy.featurecloud.orchestration.api.orchestration.RegistryRepositoryDTO;
 import bio.cosy.featurecloud.orchestration.api.orchestration.image.ContainerImageBO;
 import bio.cosy.featurecloud.orchestration.config.PipelineConfig;
-import bio.cosy.featurecloud.orchestration.docker.client.NamedDockerClient;
 import bio.cosy.featurecloud.orchestration.docker.client.config.DockerRuntimeConfig;
 import bio.cosy.featurecloud.orchestration.docker.registry.DockerRegistryRestClient;
-import com.github.dockerjava.api.DockerClient;
-import com.github.dockerjava.core.DockerClientImpl;
-import com.github.dockerjava.transport.DockerHttpClient;
+import bio.cosy.featurecloud.orchestration.service.interfaces.OrchestrationRegistryService;
 import io.quarkus.logging.Log;
 import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.enterprise.inject.Typed;
 import jakarta.inject.Inject;
 import jakarta.ws.rs.BadRequestException;
 import jakarta.ws.rs.ForbiddenException;
 import jakarta.ws.rs.ProcessingException;
 import jakarta.ws.rs.WebApplicationException;
-import jakarta.ws.rs.core.UriBuilder;
 import org.eclipse.microprofile.rest.client.inject.RestClient;
 
-import java.io.IOException;
-import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Locale;
 
 @ApplicationScoped
-public class DockerRegistryService {
+@Typed(OrchestrationRegistryFacade.class)
+public class OrchestrationRegistryFacade extends OrchestrationRuntime<OrchestrationRegistryService> implements OrchestrationRegistryService {
+
     @Inject
     @RestClient
     DockerRegistryRestClient registryClient;
-
-    @Inject
-    @NamedDockerClient("private")
-    DockerClient dockerClientPrivate;
 
     @Inject
     DockerRuntimeConfig dockerRuntimeConfig;
@@ -74,6 +67,7 @@ public class DockerRegistryService {
         return registry + "/" + (group.isEmpty() ? "" : group + "/") + slug + ":" + commitHash.toLowerCase(Locale.ROOT);
     }
 
+    @Override
     public boolean imageExistsInRegistry(String imageName) {
         if (imageName == null || imageName.isBlank()) {
             throw new BadRequestException("Image name must not be blank");
@@ -82,32 +76,7 @@ public class DockerRegistryService {
             Log.errorf("Docker image %s is not from an allowed registry", imageName);
             throw new ForbiddenException("Docker image registry not allowed: " + imageName);
         }
-        if (!(dockerClientPrivate instanceof DockerClientImpl client)) {
-            throw new IllegalStateException("Private docker client does not expose its http client");
-        }
-
-        String path = UriBuilder.fromPath("/distribution/{name}/json")
-                .build(new Object[]{imageName}, false)
-                .getRawPath();
-        DockerHttpClient.Request request = DockerHttpClient.Request.builder()
-                .method(DockerHttpClient.Request.Method.GET)
-                .path(path)
-                .build();
-
-        try (DockerHttpClient.Response response = client.getHttpClient().execute(request)) {
-            int status = response.getStatusCode();
-            if (status >= 200 && status < 300) {
-                return true;
-            }
-            if (status == 401 || status == 403 || status == 404) {
-                Log.infof("Docker image %s not available in registry (status %d)", imageName, status);
-                return false;
-            }
-            throw new IllegalStateException("Registry lookup for " + imageName + " failed with status " + status
-                    + ": " + new String(response.getBody().readAllBytes(), StandardCharsets.UTF_8));
-        } catch (IOException e) {
-            throw new IllegalStateException("Registry lookup for " + imageName + " failed", e);
-        }
+        return runtime.imageExistsInRegistry(imageName);
     }
 
     // Docker repository names only, e.g. flnet/tools/my-tool: no '..' part, space, '?' or capital in the tags URL

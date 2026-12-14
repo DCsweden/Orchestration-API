@@ -2,7 +2,7 @@ package bio.cosy.featurecloud.orchestration.api.orchestration.volume;
 
 import bio.cosy.featurecloud.orchestration.docker.DockerVolumeType;
 import bio.cosy.featurecloud.orchestration.helper.ContainerNames;
-import bio.cosy.featurecloud.orchestration.service.DockerVolumeService;
+import bio.cosy.featurecloud.orchestration.service.OrchestrationVolumeFacade;
 import io.quarkus.logging.Log;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
@@ -16,12 +16,12 @@ import java.nio.file.Path;
 public class VolumeServiceHelper {
 
     @Inject
-    DockerVolumeService dockerVolumeService;
+    OrchestrationVolumeFacade orchestrationVolumeFacade;
 
     public Response moveIntoVolume(String name, Path file, String fileName) {
         Log.infof("Uploading file %s to volume %s", fileName, name);
         try {
-            dockerVolumeService.moveDataToWorkspace(name, file, fileName);
+            orchestrationVolumeFacade.moveDataToWorkspace(name, file, fileName);
             return Response.noContent().build();
         } catch (Exception e) {
             Log.errorf(e, "Upload of %s into volume %s failed", fileName, name);
@@ -35,7 +35,7 @@ public class VolumeServiceHelper {
         String name = type == DockerVolumeType.INPUT
                 ? ContainerNames.inputVolume(workflowId, workflowNodeId)
                 : ContainerNames.outputVolume(workflowId, workflowNodeId);
-        return dockerVolumeService.createVolume(workflowId, type, name).getName();
+        return orchestrationVolumeFacade.createVolume(workflowId, type, name).getName();
     }
 
     public void deleteQuietly(Path file) {

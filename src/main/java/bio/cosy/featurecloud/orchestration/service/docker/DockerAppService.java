@@ -29,7 +29,7 @@ import org.apache.commons.lang3.StringUtils;
 
 import java.util.*;
 
-import static bio.cosy.featurecloud.orchestration.service.DockerVolumeService.volumeMount;
+import static bio.cosy.featurecloud.orchestration.service.docker.DockerVolumeService.volumeMount;
 
 @ApplicationScoped
 @Default

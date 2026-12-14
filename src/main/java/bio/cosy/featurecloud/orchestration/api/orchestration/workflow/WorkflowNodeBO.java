@@ -14,7 +14,7 @@ import bio.cosy.featurecloud.orchestration.service.OrchestrationAppFacade;
 import bio.cosy.featurecloud.orchestration.service.DockerNetworkExternalDBService;
 import bio.cosy.featurecloud.orchestration.service.OrchestrationNetworkFacade;
 import bio.cosy.featurecloud.orchestration.service.OrchestrationPullFacade;
-import bio.cosy.featurecloud.orchestration.service.DockerVolumeService;
+import bio.cosy.featurecloud.orchestration.service.OrchestrationVolumeFacade;
 import bio.cosy.featurecloud.orchestration.api.orchestration.container.dto.ContainerDTO;
 import io.quarkus.logging.Log;
 import jakarta.enterprise.context.ApplicationScoped;
@@ -28,7 +28,7 @@ import java.util.List;
 public class WorkflowNodeBO {
 
     @Inject
-    DockerVolumeService dockerVolumeService;
+    OrchestrationVolumeFacade orchestrationVolumeFacade;
 
     @Inject
     OrchestrationAppFacade orchestrationAppFacade;
@@ -98,7 +98,7 @@ public class WorkflowNodeBO {
     //All previous containers must be runned to ensure data consistency,
     private String ensureInputVolume(StartWorkflowNodeDTO createDTO) {
         Log.infof("Setting up input volume for workflow %d node %d", createDTO.getWorkflowId(), createDTO.getWorkflowNodeId());
-        String newVolumeName = dockerVolumeService.createVolume(createDTO.getWorkflowId(), DockerVolumeType.INPUT, createDTO.getInputVolumeName()).getName();
+        String newVolumeName = orchestrationVolumeFacade.createVolume(createDTO.getWorkflowId(), DockerVolumeType.INPUT, createDTO.getInputVolumeName()).getName();
         Log.infof("Created input volume: %s", newVolumeName);
 
         if (createDTO.getIsFistNode()) {
@@ -118,14 +118,12 @@ public class WorkflowNodeBO {
 
     private void ensurePreviousVolume(String newVolumeName, WorkflowNodeInputActionDTO prevInput, Long workflowId) {
         String prevVolumeName = prevInput.getOutputVolumeName(workflowId);
-        try {
-            dockerVolumeService.getVolume(prevVolumeName);
-        } catch (com.github.dockerjava.api.exception.NotFoundException e) {
+        if (orchestrationVolumeFacade.findVolume(prevVolumeName).isEmpty()) {
             throw new NotFoundException("Previous output volume not found: " + prevVolumeName);
         }
         try {
             Log.infof("Moving data from previous output volume %s to new input volume %s", prevVolumeName, newVolumeName);
-            dockerVolumeService.moveFileToVolume(prevVolumeName, newVolumeName, prevInput.getOriginalFileName(), prevInput.getNewFileName());
+            orchestrationVolumeFacade.moveFileToVolume(prevVolumeName, newVolumeName, prevInput.getOriginalFileName(), prevInput.getNewFileName());
         } catch (Exception e) {
             Log.errorf(e, "Failed to move data between volumes: %s", e.getMessage());
             throw new BadRequestException("Could not copy input file " + prevInput.getOriginalFileName()
@@ -135,7 +133,7 @@ public class WorkflowNodeBO {
 
     private String ensureOutputVolume(StartWorkflowNodeDTO createDTO) {
         Log.infof("Setting up output volume for workflow %d node %d", createDTO.getWorkflowId(), createDTO.getWorkflowNodeId());
-        String newVolumeName = dockerVolumeService.createVolume(createDTO.getWorkflowId(), DockerVolumeType.OUTPUT, createDTO.getOutputVolumeName()).getName();
+        String newVolumeName = orchestrationVolumeFacade.createVolume(createDTO.getWorkflowId(), DockerVolumeType.OUTPUT, createDTO.getOutputVolumeName()).getName();
         Log.infof("Created output volume: %s", newVolumeName);
         return newVolumeName;
     }

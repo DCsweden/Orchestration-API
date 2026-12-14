@@ -31,7 +31,7 @@ public class OrchestrationCleanupFacade extends OrchestrationRuntime<Orchestrati
     DockerNetworkExternalDBService dockerNetworkExternalDBService;
 
     @Inject
-    DockerVolumeService dockerVolumeService;
+    OrchestrationVolumeFacade orchestrationVolumeFacade;
 
     @Inject
     ContainerRunAO containerRunAO;
@@ -95,7 +95,7 @@ public class OrchestrationCleanupFacade extends OrchestrationRuntime<Orchestrati
             container.getMounts().forEach(mount -> {
                 if (mount.getName() != null) { // Filter out anonymous/bind mounts where name is null
                     Log.infof("Removing volume: %s", mount.getName());
-                    dockerVolumeService.removeVolume(mount.getName());
+                    orchestrationVolumeFacade.removeVolume(mount.getName());
                 }
             });
         }
@@ -105,7 +105,7 @@ public class OrchestrationCleanupFacade extends OrchestrationRuntime<Orchestrati
     }
 
     private void removeTrackedVolumes(String containerId) {
-        containerRunVolumeAO.findRemovableNamesOfContainer(containerId).forEach(dockerVolumeService::removeVolume);
+        containerRunVolumeAO.findRemovableNamesOfContainer(containerId).forEach(orchestrationVolumeFacade::removeVolume);
     }
 
     public void releaseNetworks(String containerId) {
@@ -119,7 +119,7 @@ public class OrchestrationCleanupFacade extends OrchestrationRuntime<Orchestrati
             cleanupContainer(container.getId(), true);
         }
         // Volumes no container mounts, e.g. inputs of a node that never started
-        dockerVolumeService.cleanupWorkflowVolumes(workflowId);
+        orchestrationVolumeFacade.cleanupWorkflowVolumes(workflowId);
     }
 
     public void cleanupWorkflowNode(Long workflowNodeId) {

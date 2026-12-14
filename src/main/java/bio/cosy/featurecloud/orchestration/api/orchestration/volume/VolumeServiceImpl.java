@@ -2,13 +2,12 @@ package bio.cosy.featurecloud.orchestration.api.orchestration.volume;
 
 import bio.cosy.featurecloud.orchestration.docker.DockerVolumeType;
 import bio.cosy.featurecloud.orchestration.helper.ContainerNames;
-import bio.cosy.featurecloud.orchestration.service.DockerVolumeService;
-import com.github.dockerjava.api.command.CreateVolumeResponse;
-import com.github.dockerjava.api.command.InspectVolumeResponse;
-import com.github.dockerjava.api.exception.NotFoundException;
+import bio.cosy.featurecloud.orchestration.service.OrchestrationVolumeFacade;
+import bio.cosy.featurecloud.orchestration.api.orchestration.volume.dto.VolumeDTO;
 import io.quarkus.logging.Log;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
+import jakarta.ws.rs.NotFoundException;
 import jakarta.ws.rs.core.Response;
 import jakarta.ws.rs.core.StreamingOutput;
 import org.jboss.resteasy.reactive.multipart.FileUpload;
@@ -25,24 +24,24 @@ import java.util.zip.ZipOutputStream;
 public class VolumeServiceImpl implements VolumeService {
 
     @Inject
-    DockerVolumeService dockerVolumeService;
+    OrchestrationVolumeFacade orchestrationVolumeFacade;
 
     @Inject
     VolumeServiceHelper volumeServiceHelper;
 
     @Override
-    public List<InspectVolumeResponse> listVolumes() {
-        return dockerVolumeService.listVolumes();
+    public List<VolumeDTO> listVolumes() {
+        return orchestrationVolumeFacade.listVolumes();
     }
 
     @Override
-    public InspectVolumeResponse getVolume(String name) {
-        return dockerVolumeService.getVolume(name);
+    public VolumeDTO getVolume(String name) {
+        return orchestrationVolumeFacade.getVolume(name);
     }
 
     @Override
     public Response createVolume(String name) {
-        CreateVolumeResponse created = dockerVolumeService.createVolume(name);
+        VolumeDTO created = orchestrationVolumeFacade.createVolume(name);
         return Response.status(Response.Status.CREATED).entity(created).build();
     }
 
@@ -83,7 +82,7 @@ public class VolumeServiceImpl implements VolumeService {
     public Response downloadFiles(String name) {
         try {
             Path tmpDir = Files.createTempDirectory("vol-download-" + name + "-");
-            dockerVolumeService.moveDataToHost(
+            orchestrationVolumeFacade.moveDataToHost(
                     name,
                     tmpDir.toAbsolutePath().toString()
             );
@@ -137,7 +136,7 @@ public class VolumeServiceImpl implements VolumeService {
     @Override
     public Response moveFilesToOutput(Long workflowId, Long workflowNodeId) {
         try {
-            dockerVolumeService.moveDataFromInputToOutput(
+            orchestrationVolumeFacade.moveDataFromInputToOutput(
                     volumeServiceHelper.createWorkflowVolume(workflowId, workflowNodeId, DockerVolumeType.INPUT),
                     volumeServiceHelper.createWorkflowVolume(workflowId, workflowNodeId, DockerVolumeType.OUTPUT));
         } catch (Exception e) {
@@ -150,13 +149,13 @@ public class VolumeServiceImpl implements VolumeService {
 
     @Override
     public Response removeVolume(String name) {
-        dockerVolumeService.removeVolume(name);
+        orchestrationVolumeFacade.removeVolume(name);
         return Response.ok().build();
     }
 
     @Override
     public Response removeAllVolumes() {
-        dockerVolumeService.removeAllVolumes();
+        orchestrationVolumeFacade.removeAllVolumes();
         return Response.ok().build();
     }
 }

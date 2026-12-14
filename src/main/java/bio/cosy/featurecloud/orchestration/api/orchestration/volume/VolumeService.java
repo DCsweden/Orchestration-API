@@ -1,6 +1,6 @@
 package bio.cosy.featurecloud.orchestration.api.orchestration.volume;
 
-import com.github.dockerjava.api.command.InspectVolumeResponse;
+import bio.cosy.featurecloud.orchestration.api.orchestration.volume.dto.VolumeDTO;
 import jakarta.validation.Valid;
 import jakarta.ws.rs.*;
 import jakarta.ws.rs.core.MediaType;
@@ -22,12 +22,12 @@ public interface VolumeService {
 
     @GET
     @Operation(summary = "List all volumes")
-    List<InspectVolumeResponse> listVolumes();
+    List<VolumeDTO> listVolumes();
 
     @GET
     @Path("{name}")
     @Operation(summary = "Get a specific volume by name")
-    InspectVolumeResponse getVolume(@PathParam("name") String name);
+    VolumeDTO getVolume(@PathParam("name") String name);
 
     @POST
     @Path("{name}")

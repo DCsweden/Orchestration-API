@@ -29,6 +29,13 @@ public interface DockerRegistryRestClient {
     @GET
     Response getPage(@Url URI uri);
 
+    // reference is a tag or a digest; image indexes count as well as single manifests
+    @HEAD
+    @Path("/v2/{repository:.+}/manifests/{reference}")
+    @Produces({"application/vnd.oci.image.index.v1+json", "application/vnd.oci.image.manifest.v1+json",
+            "application/vnd.docker.distribution.manifest.list.v2+json", "application/vnd.docker.distribution.manifest.v2+json"})
+    Response findManifest(@Encoded @PathParam("repository") String repository, @PathParam("reference") String reference);
+
     default List<String> listAllRepositories() {
         return listAll(listRepositories(100), endpoint("_catalog"), RegistryCatalogDTO.class, RegistryCatalogDTO::getRepositories);
     }

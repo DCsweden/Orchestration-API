@@ -55,9 +55,7 @@ public class ContainerImageBO {
     // -> ensures that the image belongs to the registry configured for the named docker client
     public boolean isRegistryOf(String imageName, String clientName) {
         String image = addDockerHubDefaultsIfMissing(imageName);
-        DockerClientRuntimeConfig config = dockerRuntimeConfig.namedDockerClients().get(clientName);
-        return config != null && config.enabled() && config.registryUrl()
-                .map(registryurl -> registryurl.replaceFirst("^https?://", "").replaceAll("/+$", ""))
+        return registryOf(clientName)
                 .filter(url -> {
                     boolean matches = image.startsWith(url + "/");
                     if (!matches) {
@@ -67,5 +65,14 @@ public class ContainerImageBO {
                     return matches;
                 })
                 .isPresent();
+    }
+
+    // registry-url of an enabled docker client without scheme and trailing slash, e.g. registry.example.org
+    public Optional<String> registryOf(String clientName) {
+        DockerClientRuntimeConfig config = dockerRuntimeConfig.namedDockerClients().get(clientName);
+        if (config == null || !config.enabled()) {
+            return Optional.empty();
+        }
+        return config.registryUrl().map(url -> url.replaceFirst("^https?://", "").replaceAll("/+$", ""));
     }
 }

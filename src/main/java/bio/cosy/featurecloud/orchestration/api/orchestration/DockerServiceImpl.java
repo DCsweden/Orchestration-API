@@ -3,7 +3,7 @@ package bio.cosy.featurecloud.orchestration.api.orchestration;
 import bio.cosy.featurecloud.orchestration.service.OrchestrationCleanupFacade;
 import bio.cosy.featurecloud.orchestration.service.OrchestrationInfoFacade;
 import bio.cosy.featurecloud.orchestration.api.info.ContainerRuntimeInfoDTO;
-import bio.cosy.featurecloud.orchestration.service.DockerRegistryService;
+import bio.cosy.featurecloud.orchestration.service.OrchestrationRegistryFacade;
 import com.github.dockerjava.api.exception.NotModifiedException;
 import io.quarkus.logging.Log;
 import jakarta.enterprise.context.ApplicationScoped;
@@ -22,7 +22,7 @@ public class DockerServiceImpl implements DockerService {
     OrchestrationCleanupFacade orchestrationCleanupFacade;
 
     @Inject
-    DockerRegistryService dockerRegistryService;
+    OrchestrationRegistryFacade dockerRegistryService;
 
     @Override
     public ContainerRuntimeInfoDTO getInfo() {

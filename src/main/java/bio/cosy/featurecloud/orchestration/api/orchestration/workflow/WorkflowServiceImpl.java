@@ -13,7 +13,7 @@ import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
 import jakarta.ws.rs.core.Response;
 
-import static bio.cosy.featurecloud.orchestration.service.DockerVolumeService.VOLUME_PATH;
+import static bio.cosy.featurecloud.orchestration.service.OrchestrationVolumeFacade.VOLUME_PATH;
 
 @ApplicationScoped
 public class WorkflowServiceImpl implements WorkflowService {

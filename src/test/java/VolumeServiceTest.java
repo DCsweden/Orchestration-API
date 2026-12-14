@@ -1,8 +1,8 @@
 import bio.cosy.featurecloud.orchestration.api.orchestration.volume.VolumeService;
 import bio.cosy.featurecloud.orchestration.api.orchestration.workflow.StartWorkflowNodeDTO;
 import bio.cosy.featurecloud.orchestration.docker.LabelsHelper;
-import bio.cosy.featurecloud.orchestration.service.DockerCleanupService;
-import bio.cosy.featurecloud.orchestration.service.DockerVolumeService;
+import bio.cosy.featurecloud.orchestration.service.OrchestrationCleanupFacade;
+import bio.cosy.featurecloud.orchestration.service.OrchestrationVolumeFacade;
 import com.github.dockerjava.api.DockerClient;
 import com.github.dockerjava.api.exception.NotFoundException;
 import io.quarkus.test.common.http.TestHTTPEndpoint;
@@ -40,10 +40,10 @@ public class VolumeServiceTest {
     DockerClient dockerClient;
 
     @Inject
-    DockerCleanupService cleanupService;
+    OrchestrationCleanupFacade cleanupService;
 
     @Inject
-    DockerVolumeService volumeService;
+    OrchestrationVolumeFacade volumeService;
 
     @Test
     public void missingDownloadDoesNotCreateAnEmptyVolume() {
@@ -96,7 +96,7 @@ public class VolumeServiceTest {
                 .when().get()
                 .then()
                 .statusCode(200)
-                .body("find { it.Name == '%s' }", withArgs(VOLUME_NAME), notNullValue());
+                .body("find { it.name == '%s' }", withArgs(VOLUME_NAME), notNullValue());
     }
 
     @Test
@@ -107,7 +107,7 @@ public class VolumeServiceTest {
                 .then()
                 .statusCode(200)
                 .contentType(ContentType.JSON)
-                .body("Name", equalTo(VOLUME_NAME));
+                .body("name", equalTo(VOLUME_NAME));
     }
 
     @Test
