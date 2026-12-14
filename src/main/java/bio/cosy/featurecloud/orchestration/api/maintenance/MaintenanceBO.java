@@ -1,5 +1,6 @@
 package bio.cosy.featurecloud.orchestration.api.maintenance;
 
+import bio.cosy.featurecloud.orchestration.helper.RegexHelper;
 import bio.cosy.featurecloud.orchestration.config.UpdaterConfig;
 import bio.cosy.featurecloud.orchestration.docker.LabelsHelper;
 import bio.cosy.featurecloud.orchestration.helper.VersionHelper;
@@ -14,12 +15,10 @@ import jakarta.ws.rs.core.Response;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
-import java.util.regex.Pattern;
 
 
 @ApplicationScoped
 public class MaintenanceBO {
-    private static final Pattern BACKUP_NAME = Pattern.compile("[A-Za-z0-9][A-Za-z0-9._-]{0,99}");
 
     @Inject
     OrchestrationAppFacade orchestrationAppFacade;
@@ -46,7 +45,7 @@ public class MaintenanceBO {
     }
 
     private static void checkBackupName(MaintenanceMode mode, String backup) {
-        if (mode == MaintenanceMode.RESTORE && (backup == null || !BACKUP_NAME.matcher(backup).matches())) {
+        if (mode == MaintenanceMode.RESTORE && !RegexHelper.isBackupName(backup)) {
             throw new BadRequestException("A restore needs the name of a backup.");
         }
     }

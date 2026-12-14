@@ -28,7 +28,7 @@ public class OrchestrationCleanupFacade extends OrchestrationRuntime<Orchestrati
     OrchestrationNetworkFacade orchestrationNetworkFacade;
 
     @Inject
-    DockerNetworkExternalDBService dockerNetworkExternalDBService;
+    OrchestrationNetworkExternalDBFacade orchestrationNetworkExternalDBFacade;
 
     @Inject
     OrchestrationVolumeFacade orchestrationVolumeFacade;
@@ -109,7 +109,7 @@ public class OrchestrationCleanupFacade extends OrchestrationRuntime<Orchestrati
     }
 
     public void releaseNetworks(String containerId) {
-        dockerNetworkExternalDBService.removeForwarder(containerId);
+        orchestrationNetworkExternalDBFacade.removeForwarder(containerId);
         orchestrationNetworkFacade.removeDedicatedNetwork(containerId);
     }
 

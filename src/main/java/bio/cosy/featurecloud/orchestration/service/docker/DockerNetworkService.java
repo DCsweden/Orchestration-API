@@ -1,5 +1,6 @@
 package bio.cosy.featurecloud.orchestration.service.docker;
 
+import bio.cosy.featurecloud.orchestration.helper.RegexHelper;
 import bio.cosy.featurecloud.orchestration.api.orchestration.OrchestrationEntityStatus;
 import bio.cosy.featurecloud.orchestration.api.orchestration.network.ContainerRunNetworkAO;
 import bio.cosy.featurecloud.orchestration.config.ContainerConfig;
@@ -18,8 +19,6 @@ import jakarta.enterprise.inject.Default;
 import jakarta.inject.Inject;
 
 import java.util.*;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 
 @ApplicationScoped
 @Default
@@ -27,9 +26,6 @@ import java.util.regex.Pattern;
 public class DockerNetworkService implements OrchestrationNetworkService {
 
     private static final Set<String> PREDEFINED_NETWORKS = Set.of("bridge", "host", "none");
-
-    // fl-<owner container id>-network-<uuid>, see createDedicatedNetworkAndConnect
-    private static final Pattern DEDICATED_NETWORK = Pattern.compile("^fl-([0-9a-f]{64})-network-");
 
     @Inject
     DockerClient dockerClient;
@@ -132,8 +128,8 @@ public class DockerNetworkService implements OrchestrationNetworkService {
     public int removeOrphanedDedicatedNetworks() {
         int removed = 0;
         for (Network network : dockerClient.listNetworksCmd().exec()) {
-            Matcher matcher = DEDICATED_NETWORK.matcher(Objects.requireNonNullElse(network.getName(), ""));
-            if (matcher.find() && !containerExists(matcher.group(1)) && removeNetwork(network.getName())) {
+            boolean orphaned = RegexHelper.dedicatedNetworkOwner(network.getName()).filter(owner -> !containerExists(owner)).isPresent();
+            if (orphaned && removeNetwork(network.getName())) {
                 removed++;
             }
         }
@@ -145,8 +141,7 @@ public class DockerNetworkService implements OrchestrationNetworkService {
     public int removeOrphanedTrackedNetworks() {
         int removed = 0;
         for (String networkName : containerRunNetworkAO.findOrphanedNames()) {
-            Matcher matcher = DEDICATED_NETWORK.matcher(networkName);
-            if (matcher.find() && containerExists(matcher.group(1))) {
+            if (RegexHelper.dedicatedNetworkOwner(networkName).filter(this::containerExists).isPresent()) {
                 continue;
             }
             if (removeNetwork(networkName)) {

@@ -1,5 +1,6 @@
 package bio.cosy.featurecloud.orchestration.service;
 
+import bio.cosy.featurecloud.orchestration.helper.RegexHelper;
 import bio.cosy.featurecloud.orchestration.docker.ContainerNetworkAccess;
 import bio.cosy.featurecloud.orchestration.service.interfaces.OrchestrationNetworkService;
 import io.quarkus.logging.Log;
@@ -106,14 +107,7 @@ public class OrchestrationNetworkFacade extends OrchestrationRuntime<Orchestrati
     }
 
     static String resolveContainerName(String endpoint, String property) {
-        if (endpoint.matches("[a-zA-Z0-9][a-zA-Z0-9_.-]*:[0-9]{1,5}")) {
-            int separator = endpoint.indexOf(':');
-            int port = Integer.parseInt(endpoint.substring(separator + 1));
-            if (port >= 1 && port <= 65535) {
-                return endpoint.substring(0, separator);
-            }
-        }
-        throw new IllegalStateException("Invalid container endpoint '" + endpoint + "' configured for " + property
-                + ". Expected format: <container>:<port> with valid port number.");
+        return RegexHelper.hostOfEndpoint(endpoint).orElseThrow(() -> new IllegalStateException("Invalid container endpoint '" + endpoint + "' configured for " + property
+                + ". Expected format: <container>:<port> with valid port number."));
     }
 }

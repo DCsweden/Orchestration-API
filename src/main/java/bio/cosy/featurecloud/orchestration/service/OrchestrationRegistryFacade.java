@@ -1,5 +1,6 @@
 package bio.cosy.featurecloud.orchestration.service;
 
+import bio.cosy.featurecloud.orchestration.helper.RegexHelper;
 import bio.cosy.featurecloud.orchestration.api.orchestration.RegistryImagesDTO;
 import bio.cosy.featurecloud.orchestration.api.orchestration.RegistryRepositoryDTO;
 import bio.cosy.featurecloud.orchestration.api.orchestration.image.ContainerImageBO;
@@ -54,16 +55,16 @@ public class OrchestrationRegistryFacade extends OrchestrationRuntime<Orchestrat
     }
 
     public String resolveToolImage(String slug, String commitHash) {
-        if (slug == null || !slug.matches("[a-z0-9]+(?:-[a-z0-9]+)*")) {
+        if (!RegexHelper.isSlug(slug)) {
             throw new BadRequestException("Invalid tool slug");
         }
-        if (commitHash == null || !commitHash.matches("(?i)(?:[0-9a-f]{40}|[0-9a-f]{64})")) {
+        if (!RegexHelper.isCommitHash(commitHash)) {
             throw new BadRequestException("A full Git commit hash is required");
         }
         String registry = pipelineConfig.dockerRegistry().filter(value -> !value.isBlank())
-                .orElseThrow(() -> new IllegalStateException("Pipeline Docker registry is not configured"))
-                .replaceFirst("^https?://", "").replaceAll("/+$", "");
-        String group = pipelineConfig.dockerGroup().replaceAll("^/+|/+$", "");
+                .map(RegexHelper::stripUrl)
+                .orElseThrow(() -> new IllegalStateException("Pipeline Docker registry is not configured"));
+        String group = RegexHelper.stripSlashes(pipelineConfig.dockerGroup());
         return registry + "/" + (group.isEmpty() ? "" : group + "/") + slug + ":" + commitHash.toLowerCase(Locale.ROOT);
     }
 
@@ -81,7 +82,7 @@ public class OrchestrationRegistryFacade extends OrchestrationRuntime<Orchestrat
 
     // Docker repository names only, e.g. flnet/tools/my-tool: no '..' part, space, '?' or capital in the tags URL
     private void validateRepository(String name) {
-        if (!name.matches("[a-z0-9]+(?:(?:[._-]+|/)[a-z0-9]+)*")) {
+        if (!RegexHelper.isRepository(name)) {
             throw new BadRequestException("Invalid registry repository name");
         }
     }
@@ -91,6 +92,6 @@ public class OrchestrationRegistryFacade extends OrchestrationRuntime<Orchestrat
         if (config == null || !config.enabled() || config.registryUrl().isEmpty()) {
             throw new WebApplicationException("Private Docker registry is not configured", 503);
         }
-        return config.registryUrl().orElseThrow().replaceFirst("^https?://", "").replaceAll("/+$", "");
+        return RegexHelper.stripUrl(config.registryUrl().orElseThrow());
     }
 }

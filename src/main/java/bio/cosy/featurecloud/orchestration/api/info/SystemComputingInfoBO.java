@@ -1,5 +1,6 @@
 package bio.cosy.featurecloud.orchestration.api.info;
 
+import bio.cosy.featurecloud.orchestration.helper.RegexHelper;
 import bio.cosy.featurecloud.orchestration.service.OrchestrationInfoFacade;
 import com.sun.management.OperatingSystemMXBean;
 import io.quarkus.logging.Log;
@@ -290,7 +291,7 @@ public class SystemComputingInfoBO {
     }
 
     private long parseKb(String line) {
-        String numberOnly = line.replaceAll("[^0-9]", "");
+        String numberOnly = RegexHelper.digitsOf(line);
         return numberOnly.isEmpty() ? 0 : Long.parseLong(numberOnly);
     }
 

@@ -11,7 +11,7 @@ import bio.cosy.featurecloud.orchestration.docker.ContainerNetworkAccess;
 import bio.cosy.featurecloud.orchestration.docker.DockerVolumeType;
 import bio.cosy.featurecloud.orchestration.docker.LabelsHelper;
 import bio.cosy.featurecloud.orchestration.service.OrchestrationAppFacade;
-import bio.cosy.featurecloud.orchestration.service.DockerNetworkExternalDBService;
+import bio.cosy.featurecloud.orchestration.service.OrchestrationNetworkExternalDBFacade;
 import bio.cosy.featurecloud.orchestration.service.OrchestrationNetworkFacade;
 import bio.cosy.featurecloud.orchestration.service.OrchestrationPullFacade;
 import bio.cosy.featurecloud.orchestration.service.OrchestrationVolumeFacade;
@@ -49,7 +49,7 @@ public class WorkflowNodeBO {
     OrchestrationNetworkFacade orchestrationNetworkFacade;
 
     @Inject
-    DockerNetworkExternalDBService dockerNetworkExternalDBService;
+    OrchestrationNetworkExternalDBFacade orchestrationNetworkExternalDBFacade;
 
     public ContainerDTO startContainer(StartWorkflowNodeDTO createDTO) {
         Log.infof("Starting workflow node: %d in workflow: %d",
@@ -81,7 +81,7 @@ public class WorkflowNodeBO {
             containerRunAO.setContainerId(run.getId(), response.getId());
 
             orchestrationNetworkFacade.connectContainerToNetworks(response.getId(), access);
-            dockerNetworkExternalDBService.connectExternalSource(response.getId(), createDTO.getExternalSource());
+            orchestrationNetworkExternalDBFacade.connectExternalSource(response.getId(), createDTO.getExternalSource());
         } catch (Exception e) {
             Log.errorf(e, "Failed to start container for workflow %d node %d (image %s, name %s): %s",
                     createDTO.getWorkflowId(), createDTO.getWorkflowNodeId(),

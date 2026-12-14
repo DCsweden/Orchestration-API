@@ -123,6 +123,17 @@ public interface ContainerConfig {
         boolean cleanupOrphans();
     }
 
+    // persistent volume claims, kubernetes only
+    VolumeClaim volumeClaim();
+
+    interface VolumeClaim {
+        @WithDefault("1Gi")
+        String size();
+
+        // cluster default when empty
+        Optional<String> storageClass();
+    }
+
     interface FileTransferVolume {
         @WithName("name")
         Optional<String> name();

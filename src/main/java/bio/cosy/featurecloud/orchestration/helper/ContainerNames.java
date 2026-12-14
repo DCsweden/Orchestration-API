@@ -29,6 +29,6 @@ public class ContainerNames {
     }
 
     private static String dashed(String suffix) {
-        return (NamingService.getSystemName() + suffix).replaceAll("_", "-");
+        return (NamingService.getSystemName() + suffix).replace("_", "-");
     }
 }

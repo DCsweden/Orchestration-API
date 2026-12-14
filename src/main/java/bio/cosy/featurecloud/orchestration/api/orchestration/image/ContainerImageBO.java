@@ -1,5 +1,6 @@
 package bio.cosy.featurecloud.orchestration.api.orchestration.image;
 
+import bio.cosy.featurecloud.orchestration.helper.RegexHelper;
 import bio.cosy.featurecloud.orchestration.docker.client.config.DockerClientRuntimeConfig;
 import bio.cosy.featurecloud.orchestration.docker.client.config.DockerRuntimeConfig;
 import io.quarkus.logging.Log;
@@ -73,6 +74,6 @@ public class ContainerImageBO {
         if (config == null || !config.enabled()) {
             return Optional.empty();
         }
-        return config.registryUrl().map(url -> url.replaceFirst("^https?://", "").replaceAll("/+$", ""));
+        return config.registryUrl().map(RegexHelper::stripUrl);
     }
 }
