@@ -1,5 +1,6 @@
 package bio.cosy.featurecloud.orchestration.service;
 
+import bio.cosy.featurecloud.orchestration.api.info.ContainerRuntimeInfoDTO;
 import bio.cosy.featurecloud.orchestration.api.info.RuntimeResourcesDTO;
 import bio.cosy.featurecloud.orchestration.service.interfaces.OrchestrationInfoService;
 import jakarta.enterprise.context.ApplicationScoped;
@@ -12,5 +13,10 @@ public class OrchestrationInfoFacade extends OrchestrationRuntime<OrchestrationI
     @Override
     public RuntimeResourcesDTO loadResources() {
         return runtime.loadResources();
+    }
+
+    @Override
+    public ContainerRuntimeInfoDTO loadInfo() {
+        return runtime.loadInfo();
     }
 }

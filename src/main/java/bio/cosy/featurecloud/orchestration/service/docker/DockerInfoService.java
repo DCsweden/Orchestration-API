@@ -1,12 +1,13 @@
 package bio.cosy.featurecloud.orchestration.service.docker;
 
+import bio.cosy.featurecloud.orchestration.api.info.ContainerRuntimeInfoDTO;
 import bio.cosy.featurecloud.orchestration.api.info.RuntimeResourcesDTO;
+import bio.cosy.featurecloud.orchestration.service.docker.mapper.DockerInfoMapper;
 import bio.cosy.featurecloud.orchestration.service.interfaces.OrchestrationInfoService;
 import com.github.dockerjava.api.DockerClient;
 import com.github.dockerjava.api.model.*;
 import io.smallrye.common.annotation.Identifier;
 import jakarta.enterprise.context.ApplicationScoped;
-import jakarta.enterprise.inject.Default;
 import jakarta.inject.Inject;
 
 import java.io.IOException;
@@ -16,7 +17,6 @@ import java.util.List;
 import java.util.concurrent.TimeUnit;
 
 @ApplicationScoped
-@Default
 @Identifier("docker")
 public class DockerInfoService implements OrchestrationInfoService {
 
@@ -25,7 +25,15 @@ public class DockerInfoService implements OrchestrationInfoService {
     @Inject
     DockerClient dockerClient;
 
-    public Info getInfo() {
+    @Inject
+    DockerInfoMapper infoMapper;
+
+    @Override
+    public ContainerRuntimeInfoDTO loadInfo() {
+        return infoMapper.mapInfoToDTO(getInfo());
+    }
+
+    private Info getInfo() {
         return dockerClient.infoCmd().exec();
     }
 
@@ -43,7 +51,7 @@ public class DockerInfoService implements OrchestrationInfoService {
      * One-shot stats of all running containers, requested in parallel.
      * Containers not answering within the timeout are skipped.
      */
-    public List<Statistics> loadRunningContainerStats() {
+    private List<Statistics> loadRunningContainerStats() {
         List<DockerStatsCallback> callbacks = dockerClient.listContainersCmd().exec().stream()
                 .map(container -> dockerClient.statsCmd(container.getId())
                         .withNoStream(true)

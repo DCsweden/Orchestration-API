@@ -179,5 +179,12 @@ public class ContainerServiceTest {
                 .then()
                 .statusCode(200)
                 .body("cpuDetails.logicalCores", equalTo(resources.getCores()));
+
+        given()
+                .when().get("/docker/info")
+                .then()
+                .statusCode(200)
+                .body("version", notNullValue())
+                .body("cores", equalTo(resources.getCores()));
     }
 }

@@ -1,0 +1,141 @@
+package bio.cosy.featurecloud.orchestration.service.kubernetes;
+
+import bio.cosy.featurecloud.orchestration.api.orchestration.container.StartAppDTO;
+import bio.cosy.featurecloud.orchestration.api.orchestration.container.StartPipelineDTO;
+import bio.cosy.featurecloud.orchestration.api.orchestration.container.dto.ContainerDTO;
+import bio.cosy.featurecloud.orchestration.api.orchestration.workflow.StartWorkflowNodeDTO;
+import bio.cosy.featurecloud.orchestration.config.ContainerConfig;
+import bio.cosy.featurecloud.orchestration.docker.DockerLabels;
+import bio.cosy.featurecloud.orchestration.docker.LabelsHelper;
+import bio.cosy.featurecloud.orchestration.helper.NamingService;
+import bio.cosy.featurecloud.orchestration.service.kubernetes.mapper.KubernetesContainerMapperImpl;
+import io.fabric8.kubernetes.api.model.Container;
+import io.fabric8.kubernetes.api.model.Pod;
+import io.fabric8.kubernetes.client.KubernetesClient;
+import io.fabric8.kubernetes.client.server.mock.EnableKubernetesMockClient;
+import io.quarkus.runtime.configuration.DurationConverter;
+import io.smallrye.config.SmallRyeConfigBuilder;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+
+import java.lang.reflect.Field;
+import java.time.Duration;
+import java.util.List;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+@EnableKubernetesMockClient(crud = true)
+class KubernetesAppServiceTest {
+
+    KubernetesClient client;
+
+    KubernetesAppService service;
+
+    @BeforeAll
+    static void initSystemName() throws Exception {
+        // normally set on startup
+        Field systemName = NamingService.class.getDeclaredField("systemName");
+        systemName.setAccessible(true);
+        systemName.set(null, "TestSys_1");
+    }
+
+    @BeforeEach
+    void setUp() {
+        service = new KubernetesAppService();
+        service.kubernetesClient = client;
+        service.containerMapper = new KubernetesContainerMapperImpl();
+        service.containerConfig = new SmallRyeConfigBuilder()
+                .withConverter(Duration.class, 100, new DurationConverter())
+                .withMapping(ContainerConfig.class)
+                .withDefaultValue("container.memory.limit", "1073741824")
+                .withDefaultValue("container.cpu.shares", "2048")
+                .build()
+                .getConfigMapping(ContainerConfig.class);
+    }
+
+    @Test
+    void startsAnAppAsLockedDownPod() {
+        ContainerDTO started = service.startApplication(app(1L));
+
+        // random suffix per pod, the container name stays findable
+        assertTrue(started.getId().startsWith("testsys-1-fc-g7-id1-"));
+        assertEquals(started.getId(), service.findOwnedByName(started.getName()).orElseThrow().getId());
+        Pod pod = client.pods().withName(started.getId()).get();
+        Container container = pod.getSpec().getContainers().getFirst();
+        assertEquals("ghcr.io/fl/app:1", container.getImage());
+        assertEquals("Never", pod.getSpec().getRestartPolicy());
+        assertFalse(pod.getSpec().getAutomountServiceAccountToken());
+        assertEquals("1073741824", container.getResources().getLimits().get("memory").toString());
+        assertEquals("2000m", container.getResources().getRequests().get("cpu").toString());
+        assertEquals("0", container.getResources().getRequests().get("memory").toString());
+        assertEquals("a=b=c", container.getEnv().getFirst().getName() + "=" + container.getEnv().getFirst().getValue());
+        assertTrue(LabelsHelper.isOwned(started.getLabels()));
+    }
+
+    @Test
+    void mountsWorkflowVolumesAsClaims() {
+        StartWorkflowNodeDTO node = new StartWorkflowNodeDTO();
+        node.setWorkflowId(12L);
+        node.setWorkflowNodeId(3L);
+        node.setAppImage("ghcr.io/fl/node:1");
+        node.addEnv("APP_ID", "42");
+
+        ContainerDTO started = service.startApplication(node, node.getInputVolumeName(), node.getOutputVolumeName());
+
+        assertEquals("42", started.getLabels().get(DockerLabels.FEATURE_CLOUD_WORKFLOW_STEP.toString()));
+        assertEquals(List.of("testsys-1-fc-w12-n3-volume-input", "testsys-1-fc-w12-n3-volume-output"),
+                started.getMounts().stream().map(mount -> mount.getName()).toList());
+        assertEquals(List.of("/mnt/input", "/mnt/output"),
+                started.getMounts().stream().map(mount -> mount.getDestination()).toList());
+    }
+
+    @Test
+    void findsPodsByLabelsAndOwnedName() {
+        StartAppDTO app = app(2L);
+        service.startApplication(app);
+        service.startApplication(app(3L));
+
+        assertEquals(1, service.listByLabels(LabelsHelper.createGroupLabels(2L, 7L)).size());
+        assertEquals(2, service.listByLabels(LabelsHelper.createLabels()).size());
+        assertTrue(service.findOwnedByName(app.getContainerName()).isPresent());
+        assertTrue(service.findById("missing").isEmpty());
+    }
+
+    @Test
+    void stopsThroughTheDeadlineAndRemoves() {
+        String id = service.startApplication(app(4L)).getId();
+
+        service.stopContainer(id);
+        assertEquals(1L, client.pods().withName(id).get().getSpec().getActiveDeadlineSeconds());
+
+        assertTrue(service.removeApplication(id));
+        assertNull(client.pods().withName(id).get());
+        assertTrue(service.removeApplication(id));
+    }
+
+    @Test
+    void refusesDockerSocketContainers() {
+        assertThrows(UnsupportedOperationException.class, () -> service.createPipeline(new StartPipelineDTO(), true));
+        assertThrows(UnsupportedOperationException.class, () -> service.startFlnet("image", "/dir", null, null));
+    }
+
+    @Test
+    void normalizesResourceNames() {
+        assertEquals("abc-def-volume-input", KubernetesAppService.resourceNameOf("ABC_def_volume_input"));
+        assertEquals(63, KubernetesAppService.resourceNameOf("a".repeat(80)).length());
+    }
+
+    private static StartAppDTO app(Long identifier) {
+        StartAppDTO dto = new StartAppDTO();
+        dto.setIdentifier(identifier);
+        dto.setGroupId(7L);
+        dto.setAppImage("ghcr.io/fl/app:1");
+        dto.addEnv("a", "b=c");
+        return dto;
+    }
+}

@@ -1,10 +1,10 @@
 package bio.cosy.featurecloud.orchestration.api.orchestration;
 
 import bio.cosy.featurecloud.orchestration.service.DockerCleanupService;
-import bio.cosy.featurecloud.orchestration.service.docker.DockerInfoService;
+import bio.cosy.featurecloud.orchestration.service.OrchestrationInfoFacade;
+import bio.cosy.featurecloud.orchestration.api.info.ContainerRuntimeInfoDTO;
 import bio.cosy.featurecloud.orchestration.service.DockerRegistryService;
 import com.github.dockerjava.api.exception.NotModifiedException;
-import com.github.dockerjava.api.model.Info;
 import io.quarkus.logging.Log;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
@@ -16,7 +16,7 @@ import static jakarta.ws.rs.core.Response.Status.INTERNAL_SERVER_ERROR;
 public class DockerServiceImpl implements DockerService {
 
     @Inject
-    DockerInfoService dockerInfoService;
+    OrchestrationInfoFacade orchestrationInfoFacade;
 
     @Inject
     DockerCleanupService dockerCleanupService;
@@ -25,8 +25,8 @@ public class DockerServiceImpl implements DockerService {
     DockerRegistryService dockerRegistryService;
 
     @Override
-    public Info getInfo() {
-        return dockerInfoService.getInfo();
+    public ContainerRuntimeInfoDTO getInfo() {
+        return orchestrationInfoFacade.loadInfo();
     }
 
     @Override
