@@ -207,6 +207,11 @@ public class DockerNetworkService implements OrchestrationNetworkService {
 
 
     @Override
+    public void ensureIsolation() {
+        // a container is only reachable over the networks it gets connected to
+    }
+
+    @Override
     public void connectContainerToNetworks(String containerId, ContainerNetworkAccess access, Set<String> participants) {
         boolean internalOnly = access.internalOnly();
         Log.infof(

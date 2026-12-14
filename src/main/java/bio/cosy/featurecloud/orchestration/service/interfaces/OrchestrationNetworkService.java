@@ -6,6 +6,8 @@ import java.util.Set;
 
 public interface OrchestrationNetworkService extends OrchestrationService {
 
+    void ensureIsolation();
+
     void connectContainerToNetworks(String containerId, ContainerNetworkAccess access, Set<String> participants);
 
     void removeDedicatedNetwork(String containerId);

@@ -10,6 +10,7 @@ import com.github.dockerjava.api.DockerClient;
 import com.github.dockerjava.api.async.ResultCallback;
 import com.github.dockerjava.api.command.InspectVolumeResponse;
 import com.github.dockerjava.api.command.WaitContainerResultCallback;
+import com.github.dockerjava.api.exception.DockerException;
 import com.github.dockerjava.api.exception.NotFoundException;
 import com.github.dockerjava.api.model.Frame;
 import com.github.dockerjava.api.model.HostConfig;
@@ -21,6 +22,7 @@ import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.enterprise.inject.Default;
 import jakarta.inject.Inject;
 import org.apache.commons.io.FileUtils;
+import org.apache.commons.lang3.StringUtils;
 
 import java.io.ByteArrayOutputStream;
 import java.nio.charset.StandardCharsets;
@@ -57,6 +59,9 @@ public class DockerVolumeService implements OrchestrationVolumeService {
     @Inject
     DockerVolumeMapper volumeMapper;
 
+    // the local driver limits the size only where the volume root supports quotas
+    private volatile boolean quotaSupported = true;
+
     @Override
     public List<VolumeDTO> findVolumes(Map<String, String> labels, boolean unusedOnly) {
         var command = dockerClient.listVolumesCmd().withFilter("label", LabelsHelper.toFilters(labels));
@@ -78,7 +83,23 @@ public class DockerVolumeService implements OrchestrationVolumeService {
 
     @Override
     public VolumeDTO createVolume(String name, Map<String, String> labels) {
-        return volumeMapper.mapCreatedToDTO(dockerClient.createVolumeCmd().withName(name).withLabels(labels).exec());
+        if (quotaSupported) {
+            try {
+                return createVolume(name, labels, Map.of("size", containerConfig.volume().size()));
+            } catch (DockerException e) {
+                if (!StringUtils.contains(e.getMessage(), "no quota support")) {
+                    throw e;
+                }
+                // asked once, the answer does not change while the daemon runs
+                quotaSupported = false;
+                Log.warnf("Docker volumes are not limited to %s, the volume root has no quota support", containerConfig.volume().size());
+            }
+        }
+        return createVolume(name, labels, Map.of());
+    }
+
+    private VolumeDTO createVolume(String name, Map<String, String> labels, Map<String, String> options) {
+        return volumeMapper.mapCreatedToDTO(dockerClient.createVolumeCmd().withName(name).withLabels(labels).withDriverOpts(options).exec());
     }
 
     @Override

@@ -22,6 +22,12 @@ public class OrchestrationNetworkFacade extends OrchestrationRuntime<Orchestrati
         if (access.federatedLearning()) {
             resolveController();
         }
+        ensureIsolation();
+    }
+
+    @Override
+    public void ensureIsolation() {
+        runtime.ensureIsolation();
     }
 
     // participants from the configuration

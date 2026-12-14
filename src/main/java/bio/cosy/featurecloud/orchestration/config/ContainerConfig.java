@@ -31,6 +31,9 @@ public interface ContainerConfig {
 
     Network network();
 
+    Volume volume();
+
+
     @WithName("log-container-logs")
     @WithDefault("true")
     Boolean logContainerLogs();
@@ -123,14 +126,10 @@ public interface ContainerConfig {
         boolean cleanupOrphans();
     }
 
-    // persistent volume claims, kubernetes only
-    VolumeClaim volumeClaim();
-
-    interface VolumeClaim {
-        @WithDefault("1Gi")
+    interface Volume {
+        @WithDefault("10G")
         String size();
 
-        // cluster default when empty
         Optional<String> storageClass();
     }
 

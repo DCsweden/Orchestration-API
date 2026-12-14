@@ -21,7 +21,6 @@ import java.util.concurrent.TimeUnit;
 @ApplicationScoped
 @Identifier("docker")
 public class DockerNetworkExternalDBService implements OrchestrationNetworkExternalDBService {
-    public static final String EXTERNAL_SOURCE_ALIAS = "flnet-db";
 
     @Inject
     DockerClient dockerClient;

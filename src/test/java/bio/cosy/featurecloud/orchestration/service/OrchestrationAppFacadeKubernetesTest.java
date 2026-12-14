@@ -5,6 +5,7 @@ import bio.cosy.featurecloud.orchestration.api.orchestration.container.dto.Conta
 import bio.cosy.featurecloud.orchestration.api.orchestration.image.ContainerRunImageEntity;
 import bio.cosy.featurecloud.orchestration.api.orchestration.image.ImagePullState;
 import bio.cosy.featurecloud.orchestration.docker.ContainerNetworkAccess;
+import io.fabric8.kubernetes.api.model.PodBuilder;
 import io.fabric8.kubernetes.client.KubernetesClient;
 import io.quarkus.test.junit.QuarkusTest;
 import io.quarkus.test.junit.TestProfile;
@@ -13,9 +14,9 @@ import jakarta.inject.Inject;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 
 @QuarkusTest
 @TestProfile(KubernetesRuntimeProfile.class)
@@ -34,16 +35,22 @@ class OrchestrationAppFacadeKubernetesTest {
     @Inject
     KubernetesClient kubernetesClient;
 
-    // docker would fail on an unknown container; pods have no dedicated networks
+    // a network policy in place of the dedicated network
     @Test
-    void connectsAndReleasesPodsWithoutDocker() {
+    void isolatesAndReleasesPods() {
         ContainerNetworkAccess access = ContainerNetworkAccess.of(true, false, false);
+        kubernetesClient.pods().resource(new PodBuilder()
+                .withNewMetadata().withName("fl-test-pod").endMetadata()
+                .withNewSpec().addNewContainer().withName("app").withImage("busybox").endContainer().endSpec()
+                .build()).create();
 
-        assertDoesNotThrow(() -> {
-            orchestrationNetworkFacade.ensureAccessIsConfigured(access);
-            orchestrationNetworkFacade.connectContainerToNetworks("fl-test-pod", access);
-            orchestrationNetworkFacade.removeDedicatedNetwork("fl-test-pod");
-        });
+        orchestrationNetworkFacade.ensureAccessIsConfigured(access);
+        orchestrationNetworkFacade.connectContainerToNetworks("fl-test-pod", access);
+        assertNotNull(kubernetesClient.network().networkPolicies().withName("fl-isolation").get());
+        assertNotNull(kubernetesClient.network().networkPolicies().withName("fl-test-pod-network").get());
+
+        orchestrationNetworkFacade.removeDedicatedNetwork("fl-test-pod");
+        assertNull(kubernetesClient.network().networkPolicies().withName("fl-test-pod-network").get());
         assertEquals(0, orchestrationNetworkFacade.removeOrphanedTrackedNetworks());
     }
 
