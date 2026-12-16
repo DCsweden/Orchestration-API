@@ -83,7 +83,7 @@ public class KubernetesAppService implements OrchestrationAppService {
                 .findFirst()
                 .ifPresent(env -> labels.put(DockerLabels.FEATURE_CLOUD_WORKFLOW_STEP.toString(), env.substring(APP_ID_ENV.length())));
 
-        // pods are not re-created, so the alias of an address source is set now
+        // TRE only: pods are not re-created, so the flnet-db alias of the external source is set now
         List<HostAlias> hostAliases = RegexHelper.hostOfEndpoint(dto.getExternalSource())
                 .map(host -> List.of(new HostAliasBuilder().withIp(addressOf(host)).withHostnames(EXTERNAL_SOURCE_ALIAS).build()))
                 .orElse(List.of());

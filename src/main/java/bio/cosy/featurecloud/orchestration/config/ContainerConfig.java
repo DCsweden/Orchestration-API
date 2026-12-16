@@ -126,10 +126,13 @@ public interface ContainerConfig {
         boolean cleanupOrphans();
     }
 
+    // Volumes orch creates, e.g. workflow input/output
     interface Volume {
+        // docker: size quota, skipped when the volume root has no quota support; kubernetes: PVC storage request
         @WithDefault("10G")
         String size();
 
+        // kubernetes only: storage class of the PVC, cluster default when unset
         Optional<String> storageClass();
     }
 

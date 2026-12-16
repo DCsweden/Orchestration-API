@@ -18,7 +18,7 @@ import java.util.stream.Collectors;
 @Mapper(config = QuarkusMappingConfig.class, nullValueCheckStrategy = NullValueCheckStrategy.ALWAYS)
 public interface DockerInfoMapper {
 
-    @Mapping(target = "runtime", constant = "docker")
+    @Mapping(target = "runtime", constant = "DOCKER")
     @Mapping(target = "version", source = "serverVersion")
     @Mapping(target = "nodes", constant = "1")
     @Mapping(target = "cores", expression = "java(info.getNCPU())")

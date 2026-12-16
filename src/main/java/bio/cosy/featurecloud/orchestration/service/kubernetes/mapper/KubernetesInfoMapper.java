@@ -30,7 +30,7 @@ import java.util.stream.Stream;
 @Mapper(config = QuarkusMappingConfig.class, nullValueCheckStrategy = NullValueCheckStrategy.ALWAYS)
 public interface KubernetesInfoMapper {
 
-    @Mapping(target = "runtime", constant = "kubernetes")
+    @Mapping(target = "runtime", constant = "KUBERNETES")
     @Mapping(target = "version", source = "version.gitVersion")
     @Mapping(target = "name", source = "nodes", qualifiedByName = "nodeNamesOf")
     @Mapping(target = "nodes", expression = "java(nodes.size())")

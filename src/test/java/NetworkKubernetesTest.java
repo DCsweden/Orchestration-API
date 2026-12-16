@@ -50,7 +50,7 @@ public class NetworkKubernetesTest {
         startServer("outsider", Map.of("app", "outsider"), true, List.of());
         String databaseIp = startServer("database", Map.of("app", "database"), false, List.of()).getStatus().getPodIP();
         String app = "fl-app";
-        // set on creation by the app service for an address source
+        // set on creation by the app service for an external source address
         HostAlias database = new HostAliasBuilder().withIp(databaseIp).withHostnames("flnet-db").build();
         String appIp = startServer(app, LabelsHelper.createLabels(), false, List.of(database)).getStatus().getPodIP();
 

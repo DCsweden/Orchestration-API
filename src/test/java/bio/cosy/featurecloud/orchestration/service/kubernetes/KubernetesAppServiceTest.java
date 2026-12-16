@@ -58,8 +58,9 @@ class KubernetesAppServiceTest {
                 .getConfigMapping(ContainerConfig.class);
     }
 
+    // pod spec only; network isolation is tested against k3s in NetworkKubernetesTest
     @Test
-    void startsAnAppAsLockedDownPod() {
+    void startsAnAppWithoutApiAccessAndWithLimits() {
         ContainerDTO started = service.startApplication(app(1L));
 
         // random suffix per pod, the container name stays findable
@@ -70,6 +71,7 @@ class KubernetesAppServiceTest {
         assertEquals("ghcr.io/fl/app:1", container.getImage());
         assertEquals("Never", pod.getSpec().getRestartPolicy());
         assertFalse(pod.getSpec().getAutomountServiceAccountToken());
+        assertFalse(pod.getSpec().getEnableServiceLinks());
         assertEquals("1073741824", container.getResources().getLimits().get("memory").toString());
         assertEquals("2000m", container.getResources().getRequests().get("cpu").toString());
         assertEquals("0", container.getResources().getRequests().get("memory").toString());

@@ -44,7 +44,7 @@ public class ContainerServiceKubernetesTest extends ContainerServiceTest {
                 .when().get("/docker/info")
                 .then()
                 .statusCode(200)
-                .body("runtime", org.hamcrest.Matchers.equalTo("kubernetes"))
+                .body("runtime", org.hamcrest.Matchers.equalTo("KUBERNETES"))
                 .body("nodes", org.hamcrest.Matchers.equalTo(1))
                 .body("name", org.hamcrest.Matchers.equalTo(node))
                 .body("containersPaused", org.hamcrest.Matchers.nullValue())
