@@ -3,7 +3,7 @@ package bio.cosy.featurecloud.orchestration.api.orchestration.workflow;
 import bio.cosy.featurecloud.orchestration.api.orchestration.container.dto.CreateContainerResponseDTO;
 import bio.cosy.featurecloud.orchestration.service.OrchestrationCleanupFacade;
 import bio.cosy.featurecloud.orchestration.config.ContainerConfig;
-import bio.cosy.featurecloud.orchestration.docker.DockerVolumeType;
+import bio.cosy.featurecloud.orchestration.docker.VolumeType;
 import bio.cosy.featurecloud.orchestration.helper.ContainerNetworkEnv;
 import io.quarkus.logging.Log;
 import io.smallrye.mutiny.Uni;
@@ -40,10 +40,10 @@ public class WorkflowServiceImpl implements WorkflowService {
             containerNetworkEnv.getNetworkEnvVariables(port, path, host,
                             createDTO.getNeedsFederatedLearningAccess())
                     .forEach(createDTO::addEnvironment);
-            createDTO.addEnv("DATA_DIR", VOLUME_PATH.get(DockerVolumeType.INPUT));
+            createDTO.addEnv("DATA_DIR", VOLUME_PATH.get(VolumeType.INPUT));
             createDTO.addEnv("ENABLE_LOCAL_RESULT_SAVING", true);
             createDTO.addEnv("ENABLE_REMOTE_RESULT_SAVING", Boolean.TRUE.equals(createDTO.getEnableRemoteResultSaving()));
-            createDTO.addEnv("OUTPUT_DIR", VOLUME_PATH.get(DockerVolumeType.OUTPUT));
+            createDTO.addEnv("OUTPUT_DIR", VOLUME_PATH.get(VolumeType.OUTPUT));
             createDTO.addEnv("SEND_CONSOLE_LOG", true);
             createDTO.addEnv("DEV_MODE", false);
         }

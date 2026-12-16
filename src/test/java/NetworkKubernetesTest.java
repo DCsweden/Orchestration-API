@@ -17,6 +17,7 @@ import jakarta.inject.Inject;
 import org.junit.jupiter.api.Test;
 
 import java.io.OutputStream;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -52,10 +53,15 @@ public class NetworkKubernetesTest {
         String app = "fl-app";
         // set on creation by the app service for an external source address
         HostAlias database = new HostAliasBuilder().withIp(databaseIp).withHostnames("flnet-db").build();
-        String appIp = startServer(app, LabelsHelper.createLabels(), false, List.of(database)).getStatus().getPodIP();
+        // set on creation by the app service
+        Map<String, String> appLabels = new HashMap<>(LabelsHelper.createLabels());
+        appLabels.put("featurecloud.pod", "fl-app-run");
+        String appIp = startServer(app, appLabels, false, List.of(database)).getStatus().getPodIP();
 
         // without policies everything is reachable; other tests on this cluster may have isolated it already
-        kubernetesClient.network().networkPolicies().withName("fl-isolation").delete();
+        kubernetesClient.network().networkPolicies().list().getItems().stream()
+                .filter(policy -> policy.getMetadata().getName().startsWith("fl-isolation"))
+                .forEach(policy -> kubernetesClient.network().networkPolicies().resource(policy).delete());
         assertTrue(eventually(app, "http://outsider:8080", true));
         assertTrue(eventually(app, INTERNET, true));
 

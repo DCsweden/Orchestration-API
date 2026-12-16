@@ -9,7 +9,7 @@ import jakarta.enterprise.inject.Any;
 import jakarta.enterprise.inject.Instance;
 import jakarta.inject.Inject;
 
-public abstract class OrchestrationRuntime<T extends OrchestrationService> {
+public abstract class RuntimeFacade<T extends OrchestrationService> {
 
     @Inject
     @Any

@@ -13,4 +13,9 @@ public enum ContainerState {
     public boolean isAlive() {
         return this == RUNNING || this == RESTARTING || this == PAUSED;
     }
+
+    // a created container may still be pulling its image
+    public boolean isFinished() {
+        return this == EXITED || this == DEAD;
+    }
 }

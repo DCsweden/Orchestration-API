@@ -11,9 +11,19 @@ public class LearningApiTestResource implements QuarkusTestResourceLifecycleMana
 
     private Network network;
     private GenericContainer<?> learningApi;
+    private boolean kubernetes;
+
+    @Override
+    public void setContext(Context context) {
+        kubernetes = KubernetesK3sProfile.class.getName().equals(context.testProfile());
+    }
 
     @Override
     public Map<String, String> start() {
+        if (kubernetes) {
+            // the learning API is a service in k3s, see K3sTestResource
+            return Map.of("orch.docker.docker-host", DockerClientFactory.instance().getTransportConfig().getDockerHost().toString());
+        }
         network = Network.newNetwork();
         learningApi = new GenericContainer<>(DockerImageName.parse("busybox:1.37"))
                 .withNetwork(network)

@@ -8,7 +8,7 @@ import jakarta.enterprise.inject.Typed;
 
 @ApplicationScoped
 @Typed(OrchestrationInfoFacade.class)
-public class OrchestrationInfoFacade extends OrchestrationRuntime<OrchestrationInfoService> implements OrchestrationInfoService {
+public class OrchestrationInfoFacade extends RuntimeFacade<OrchestrationInfoService> implements OrchestrationInfoService {
 
     @Override
     public RuntimeResourcesDTO loadResources() {

@@ -9,17 +9,23 @@ import java.util.List;
 
 @ApplicationScoped
 @Typed(OrchestrationNetworkExternalDBFacade.class)
-public class OrchestrationNetworkExternalDBFacade extends OrchestrationRuntime<OrchestrationNetworkExternalDBService> implements OrchestrationNetworkExternalDBService {
+public class OrchestrationNetworkExternalDBFacade extends RuntimeFacade<OrchestrationNetworkExternalDBService> implements OrchestrationNetworkExternalDBService {
+
+    // before the container is created, kubernetes resolves the source on creation
+    public void ensureExternalSourceIsAllowed(String externalSource) {
+        if (StringUtils.isNotBlank(externalSource)
+                && !containerConfig.network().externalSources().orElse(List.of()).contains(externalSource)) {
+            throw new IllegalStateException("External source '" + externalSource
+                    + "' is not listed in 'container.network.external-sources'");
+        }
+    }
 
     @Override
     public void connectExternalSource(String containerId, String externalSource) {
         if (StringUtils.isBlank(externalSource)) {
             return;
         }
-        if (!containerConfig.network().externalSources().orElse(List.of()).contains(externalSource)) {
-            throw new IllegalStateException("External source '" + externalSource
-                    + "' is not listed in 'container.network.external-sources'");
-        }
+        ensureExternalSourceIsAllowed(externalSource);
         runtime.connectExternalSource(containerId, externalSource);
     }
 

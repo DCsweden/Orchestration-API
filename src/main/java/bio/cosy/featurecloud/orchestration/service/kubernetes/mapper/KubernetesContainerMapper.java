@@ -11,6 +11,8 @@ import java.time.Instant;
 import java.time.format.DateTimeParseException;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
@@ -18,7 +20,11 @@ import java.util.stream.Stream;
 @Mapper(config = QuarkusMappingConfig.class, nullValueCheckStrategy = NullValueCheckStrategy.ALWAYS)
 public interface KubernetesContainerMapper {
 
-    String NAME_KEY = "featurecloud.container.name";
+    String CONTAINER_NAME_KEY = "featurecloud.container.name";
+
+    // the kubelet retries these forever, the app never starts
+    Set<String> START_FAILURES = Set.of("ErrImagePull", "ImagePullBackOff", "InvalidImageName", "ErrImageNeverPull",
+            "CreateContainerConfigError");
 
     @Mapping(target = "id", source = "metadata.name")
     @Mapping(target = "name", source = "metadata", qualifiedByName = "nameOf")
@@ -46,8 +52,9 @@ public interface KubernetesContainerMapper {
         PodStatus status = pod.getStatus();
         ContainerStatus containerStatus = status == null || status.getContainerStatuses() == null
                 ? null : status.getContainerStatuses().stream().findFirst().orElse(null);
-        dto.setState(stateOf(pod, containerStatus));
-        dto.setStatus(statusOf(status, containerStatus));
+        Optional<String> startFailure = startFailureOf(status);
+        dto.setState(startFailure.isPresent() ? ContainerState.DEAD : stateOf(pod, containerStatus));
+        dto.setStatus(startFailure.orElseGet(() -> statusOf(status, containerStatus)));
         if (containerStatus != null && containerStatus.getState() != null && containerStatus.getState().getTerminated() != null) {
             Integer exitCode = containerStatus.getState().getTerminated().getExitCode();
             dto.setExitCode(exitCode == null ? null : exitCode.longValue());
@@ -88,6 +95,25 @@ public interface KubernetesContainerMapper {
         return status.getPhase();
     }
 
+    // of the app or of an init container
+    default Optional<String> startFailureOf(PodStatus status) {
+        if (status == null || hasEnded(status)) {
+            return Optional.empty();
+        }
+        return Stream.concat(
+                        status.getInitContainerStatuses() == null ? Stream.empty() : status.getInitContainerStatuses().stream(),
+                        status.getContainerStatuses() == null ? Stream.empty() : status.getContainerStatuses().stream())
+                .map(ContainerStatus::getState)
+                .filter(state -> state != null && state.getWaiting() != null)
+                .map(state -> state.getWaiting().getReason())
+                .filter(START_FAILURES::contains)
+                .findFirst();
+    }
+
+    private static boolean hasEnded(PodStatus status) {
+        return "Succeeded".equals(status.getPhase()) || "Failed".equals(status.getPhase());
+    }
+
     default boolean isRestarting(ContainerStatus containerStatus) {
         return containerStatus != null && containerStatus.getState() != null
                 && containerStatus.getState().getWaiting() != null
@@ -96,8 +122,8 @@ public interface KubernetesContainerMapper {
 
     @Named("nameOf")
     default String nameOf(ObjectMeta metadata) {
-        if (metadata.getAnnotations() != null && metadata.getAnnotations().containsKey(NAME_KEY)) {
-            return metadata.getAnnotations().get(NAME_KEY);
+        if (metadata.getAnnotations() != null && metadata.getAnnotations().containsKey(CONTAINER_NAME_KEY)) {
+            return metadata.getAnnotations().get(CONTAINER_NAME_KEY);
         }
         return metadata.getName();
     }

@@ -5,7 +5,7 @@ import bio.cosy.featurecloud.orchestration.api.orchestration.container.dto.Conta
 import bio.cosy.featurecloud.orchestration.api.orchestration.container.dto.ContainerState;
 import bio.cosy.featurecloud.orchestration.api.orchestration.image.ContainerRunImageAO;
 import bio.cosy.featurecloud.orchestration.api.orchestration.volume.ContainerRunVolumeAO;
-import bio.cosy.featurecloud.orchestration.docker.DockerLabels;
+import bio.cosy.featurecloud.orchestration.docker.ContainerLabels;
 import bio.cosy.featurecloud.orchestration.docker.LabelsHelper;
 import bio.cosy.featurecloud.orchestration.helper.NamingService;
 import bio.cosy.featurecloud.orchestration.service.interfaces.OrchestrationCleanupService;
@@ -19,7 +19,7 @@ import java.util.List;
 
 @ApplicationScoped
 @Typed(OrchestrationCleanupFacade.class)
-public class OrchestrationCleanupFacade extends OrchestrationRuntime<OrchestrationCleanupService> implements OrchestrationCleanupService {
+public class OrchestrationCleanupFacade extends RuntimeFacade<OrchestrationCleanupService> implements OrchestrationCleanupService {
 
     @Inject
     OrchestrationAppFacade orchestrationAppFacade;
@@ -70,7 +70,7 @@ public class OrchestrationCleanupFacade extends OrchestrationRuntime<Orchestrati
         if (!LabelsHelper.isOwned(container.getLabels())) {
             Log.warnf("Refusing cleanup: container=%s expectedSystem=%s actualSystem=%s", containerId,
                     NamingService.getSystemName(), container.getLabels() == null ? null
-                            : container.getLabels().get(DockerLabels.SYSTEM_NAME.toString()));
+                            : container.getLabels().get(ContainerLabels.SYSTEM_NAME.toString()));
             return;
         }
         Log.infof("Cleaning up container=%s name=%s state=%s labels=%s (removeVolumes=%s)",

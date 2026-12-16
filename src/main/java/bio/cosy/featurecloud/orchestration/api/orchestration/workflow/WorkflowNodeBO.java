@@ -8,7 +8,7 @@ import bio.cosy.featurecloud.orchestration.api.orchestration.container.Container
 import bio.cosy.featurecloud.orchestration.api.orchestration.image.ContainerRunImageEntity;
 import bio.cosy.featurecloud.orchestration.api.orchestration.workflow.actions.WorkflowNodeInputActionDTO;
 import bio.cosy.featurecloud.orchestration.docker.ContainerNetworkAccess;
-import bio.cosy.featurecloud.orchestration.docker.DockerVolumeType;
+import bio.cosy.featurecloud.orchestration.docker.VolumeType;
 import bio.cosy.featurecloud.orchestration.docker.LabelsHelper;
 import bio.cosy.featurecloud.orchestration.service.OrchestrationAppFacade;
 import bio.cosy.featurecloud.orchestration.service.OrchestrationNetworkExternalDBFacade;
@@ -62,6 +62,7 @@ public class WorkflowNodeBO {
         // Checked before anything is created so a misconfigured orchestrator does not leave a
         // started container behind that can never reach what it needs
         orchestrationNetworkFacade.ensureAccessIsConfigured(access);
+        orchestrationNetworkExternalDBFacade.ensureExternalSourceIsAllowed(createDTO.getExternalSource());
         containerLifecycleBO.removeLeftovers(
                 orchestrationAppFacade.findByLabels(LabelsHelper.createLabelsForWorkflowNode(createDTO.getWorkflowId(), createDTO.getWorkflowNodeId())),
                 createDTO.getContainerName());
@@ -98,7 +99,7 @@ public class WorkflowNodeBO {
     //All previous containers must be runned to ensure data consistency,
     private String ensureInputVolume(StartWorkflowNodeDTO createDTO) {
         Log.infof("Setting up input volume for workflow %d node %d", createDTO.getWorkflowId(), createDTO.getWorkflowNodeId());
-        String newVolumeName = orchestrationVolumeFacade.createVolume(createDTO.getWorkflowId(), DockerVolumeType.INPUT, createDTO.getInputVolumeName()).getName();
+        String newVolumeName = orchestrationVolumeFacade.createVolume(createDTO.getWorkflowId(), VolumeType.INPUT, createDTO.getInputVolumeName()).getName();
         Log.infof("Created input volume: %s", newVolumeName);
 
         if (createDTO.getIsFistNode()) {
@@ -133,7 +134,7 @@ public class WorkflowNodeBO {
 
     private String ensureOutputVolume(StartWorkflowNodeDTO createDTO) {
         Log.infof("Setting up output volume for workflow %d node %d", createDTO.getWorkflowId(), createDTO.getWorkflowNodeId());
-        String newVolumeName = orchestrationVolumeFacade.createVolume(createDTO.getWorkflowId(), DockerVolumeType.OUTPUT, createDTO.getOutputVolumeName()).getName();
+        String newVolumeName = orchestrationVolumeFacade.createVolume(createDTO.getWorkflowId(), VolumeType.OUTPUT, createDTO.getOutputVolumeName()).getName();
         Log.infof("Created output volume: %s", newVolumeName);
         return newVolumeName;
     }

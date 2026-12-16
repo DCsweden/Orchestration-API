@@ -16,7 +16,7 @@ import jakarta.ws.rs.WebApplicationException;
 
 @ApplicationScoped
 @Typed(OrchestrationPullFacade.class)
-public class OrchestrationPullFacade extends OrchestrationRuntime<OrchestrationPullService> implements OrchestrationPullService {
+public class OrchestrationPullFacade extends RuntimeFacade<OrchestrationPullService> implements OrchestrationPullService {
 
     @Inject
     PipelineConfig pipelineConfig;

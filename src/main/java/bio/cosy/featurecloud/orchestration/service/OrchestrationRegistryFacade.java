@@ -23,7 +23,7 @@ import java.util.Locale;
 
 @ApplicationScoped
 @Typed(OrchestrationRegistryFacade.class)
-public class OrchestrationRegistryFacade extends OrchestrationRuntime<OrchestrationRegistryService> implements OrchestrationRegistryService {
+public class OrchestrationRegistryFacade extends RuntimeFacade<OrchestrationRegistryService> implements OrchestrationRegistryService {
 
     @Inject
     @RestClient

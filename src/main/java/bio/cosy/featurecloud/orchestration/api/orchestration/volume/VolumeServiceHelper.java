@@ -1,6 +1,6 @@
 package bio.cosy.featurecloud.orchestration.api.orchestration.volume;
 
-import bio.cosy.featurecloud.orchestration.docker.DockerVolumeType;
+import bio.cosy.featurecloud.orchestration.docker.VolumeType;
 import bio.cosy.featurecloud.orchestration.helper.ContainerNames;
 import bio.cosy.featurecloud.orchestration.service.OrchestrationVolumeFacade;
 import io.quarkus.logging.Log;
@@ -31,8 +31,8 @@ public class VolumeServiceHelper {
 
     // created before the copy: Docker would create a missing volume without the workflow labels,
     // so the workflow cleanup would not find it, and labels cannot be added later
-    public String createWorkflowVolume(Long workflowId, Long workflowNodeId, DockerVolumeType type) {
-        String name = type == DockerVolumeType.INPUT
+    public String createWorkflowVolume(Long workflowId, Long workflowNodeId, VolumeType type) {
+        String name = type == VolumeType.INPUT
                 ? ContainerNames.inputVolume(workflowId, workflowNodeId)
                 : ContainerNames.outputVolume(workflowId, workflowNodeId);
         return orchestrationVolumeFacade.createVolume(workflowId, type, name).getName();

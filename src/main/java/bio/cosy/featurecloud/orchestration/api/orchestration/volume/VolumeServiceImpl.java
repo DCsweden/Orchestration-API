@@ -1,6 +1,6 @@
 package bio.cosy.featurecloud.orchestration.api.orchestration.volume;
 
-import bio.cosy.featurecloud.orchestration.docker.DockerVolumeType;
+import bio.cosy.featurecloud.orchestration.docker.VolumeType;
 import bio.cosy.featurecloud.orchestration.helper.ContainerNames;
 import bio.cosy.featurecloud.orchestration.service.OrchestrationVolumeFacade;
 import bio.cosy.featurecloud.orchestration.api.orchestration.volume.dto.VolumeDTO;
@@ -47,12 +47,12 @@ public class VolumeServiceImpl implements VolumeService {
 
     @Override
     public Response uploadFilesIds(Long workflowId, Long workflowNodeId, FileUpload file, String fileName) {
-        return uploadFiles(volumeServiceHelper.createWorkflowVolume(workflowId, workflowNodeId, DockerVolumeType.INPUT), file, fileName);
+        return uploadFiles(volumeServiceHelper.createWorkflowVolume(workflowId, workflowNodeId, VolumeType.INPUT), file, fileName);
     }
 
     @Override
     public Response uploadFilesIdsConfig(Long workflowId, Long workflowNodeId, ConfigYMLDTO config) {
-        return uploadConfig(volumeServiceHelper.createWorkflowVolume(workflowId, workflowNodeId, DockerVolumeType.INPUT), config);
+        return uploadConfig(volumeServiceHelper.createWorkflowVolume(workflowId, workflowNodeId, VolumeType.INPUT), config);
     }
 
     @Override
@@ -137,8 +137,8 @@ public class VolumeServiceImpl implements VolumeService {
     public Response moveFilesToOutput(Long workflowId, Long workflowNodeId) {
         try {
             orchestrationVolumeFacade.moveDataFromInputToOutput(
-                    volumeServiceHelper.createWorkflowVolume(workflowId, workflowNodeId, DockerVolumeType.INPUT),
-                    volumeServiceHelper.createWorkflowVolume(workflowId, workflowNodeId, DockerVolumeType.OUTPUT));
+                    volumeServiceHelper.createWorkflowVolume(workflowId, workflowNodeId, VolumeType.INPUT),
+                    volumeServiceHelper.createWorkflowVolume(workflowId, workflowNodeId, VolumeType.OUTPUT));
         } catch (Exception e) {
             Log.errorf("Error moving files from input to output volume: %s", e.getMessage());
             throw new RuntimeException("Error moving files from input to output volume", e);

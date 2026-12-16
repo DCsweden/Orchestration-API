@@ -2,8 +2,8 @@ package bio.cosy.featurecloud.orchestration.service;
 
 import bio.cosy.featurecloud.orchestration.api.orchestration.volume.ContainerRunVolumeAO;
 import bio.cosy.featurecloud.orchestration.api.orchestration.volume.dto.VolumeDTO;
-import bio.cosy.featurecloud.orchestration.docker.DockerLabels;
-import bio.cosy.featurecloud.orchestration.docker.DockerVolumeType;
+import bio.cosy.featurecloud.orchestration.docker.ContainerLabels;
+import bio.cosy.featurecloud.orchestration.docker.VolumeType;
 import bio.cosy.featurecloud.orchestration.docker.LabelsHelper;
 import bio.cosy.featurecloud.orchestration.helper.NamingService;
 import bio.cosy.featurecloud.orchestration.service.interfaces.OrchestrationVolumeService;
@@ -24,12 +24,12 @@ import java.util.Optional;
 
 @ApplicationScoped
 @Typed(OrchestrationVolumeFacade.class)
-public class OrchestrationVolumeFacade extends OrchestrationRuntime<OrchestrationVolumeService> implements OrchestrationVolumeService {
+public class OrchestrationVolumeFacade extends RuntimeFacade<OrchestrationVolumeService> implements OrchestrationVolumeService {
 
-    public static final Map<DockerVolumeType, String> VOLUME_PATH = Map.of(
-            DockerVolumeType.INPUT, "/mnt/input",
-            DockerVolumeType.OUTPUT, "/mnt/output",
-            DockerVolumeType.DATA, "/mnt/data"
+    public static final Map<VolumeType, String> VOLUME_PATH = Map.of(
+            VolumeType.INPUT, "/mnt/input",
+            VolumeType.OUTPUT, "/mnt/output",
+            VolumeType.DATA, "/mnt/data"
     );
 
     @Inject
@@ -67,7 +67,7 @@ public class OrchestrationVolumeFacade extends OrchestrationRuntime<Orchestratio
             if (volume.isPresent() && !LabelsHelper.isOwned(volume.get().getLabels())) {
                 Log.warnf("Refusing volume removal: volume=%s expectedSystem=%s actualSystem=%s", name,
                         NamingService.getSystemName(), volume.get().getLabels() == null ? null
-                                : volume.get().getLabels().get(DockerLabels.SYSTEM_NAME.toString()));
+                                : volume.get().getLabels().get(ContainerLabels.SYSTEM_NAME.toString()));
                 return false;
             }
             Log.infof("Removing volume=%s system_name=%s", name, NamingService.getSystemName());
@@ -99,10 +99,10 @@ public class OrchestrationVolumeFacade extends OrchestrationRuntime<Orchestratio
         return createVolume(volumeName, LabelsHelper.createLabels());
     }
 
-    public VolumeDTO createVolume(Long workflowId, DockerVolumeType dockerVolumeType, String name) {
+    public VolumeDTO createVolume(Long workflowId, VolumeType dockerVolumeType, String name) {
         Log.infof("Creating new %s volume '%s' for workflow: %d", dockerVolumeType, name, workflowId);
         Map<String, String> labels = LabelsHelper.createLabelsWorkflow(workflowId);
-        labels.put(DockerLabels.FEATURE_CLOUD_VOLUME_TYPE.toString(), dockerVolumeType.toString());
+        labels.put(ContainerLabels.FEATURE_CLOUD_VOLUME_TYPE.toString(), dockerVolumeType.toString());
         return createVolume(name, labels);
     }
 
@@ -123,15 +123,15 @@ public class OrchestrationVolumeFacade extends OrchestrationRuntime<Orchestratio
         requireVolumeName(volumeName);
         Log.infof("Moving data from volume '%s' to output volume '%s'", volumeName, outputVolumeName);
         runtime.runInVolumes(inputAndOutput(volumeName, outputVolumeName),
-                buildCopyCommand(VOLUME_PATH.get(DockerVolumeType.INPUT) + "/.", VOLUME_PATH.get(DockerVolumeType.OUTPUT) + "/"));
+                buildCopyCommand(VOLUME_PATH.get(VolumeType.INPUT) + "/.", VOLUME_PATH.get(VolumeType.OUTPUT) + "/"));
     }
 
     public void moveFileToVolume(String volumeName, String outputVolumeName, String prevName, String newName) throws Exception {
         requireVolumeName(volumeName);
         Log.infof("Moving file '%s' from volume '%s' to '%s' in volume '%s'", prevName, volumeName, newName, outputVolumeName);
         runtime.runInVolumes(inputAndOutput(volumeName, outputVolumeName),
-                buildCopyCommand(VOLUME_PATH.get(DockerVolumeType.INPUT) + "/" + prevName,
-                        VOLUME_PATH.get(DockerVolumeType.OUTPUT) + "/" + newName));
+                buildCopyCommand(VOLUME_PATH.get(VolumeType.INPUT) + "/" + prevName,
+                        VOLUME_PATH.get(VolumeType.OUTPUT) + "/" + newName));
     }
 
     public void moveDataToWorkspace(String volumeName, Path file, String outputFilename) throws Exception {
@@ -143,9 +143,9 @@ public class OrchestrationVolumeFacade extends OrchestrationRuntime<Orchestratio
         createVolume(volumeName);
         String fileName = file.getFileName().toString();
         Log.infof("Moving file '%s' to volume workspace '%s'", fileName, volumeName);
-        runtime.runWithUpload(Map.of(VOLUME_PATH.get(DockerVolumeType.OUTPUT), volumeName), file,
-                buildCopyCommand(VOLUME_PATH.get(DockerVolumeType.DATA) + "/" + fileName,
-                        VOLUME_PATH.get(DockerVolumeType.OUTPUT) + "/" + outputFilename));
+        runtime.runWithUpload(Map.of(VOLUME_PATH.get(VolumeType.OUTPUT), volumeName), file,
+                buildCopyCommand(VOLUME_PATH.get(VolumeType.DATA) + "/" + fileName,
+                        VOLUME_PATH.get(VolumeType.OUTPUT) + "/" + outputFilename));
     }
 
     public void moveDataToHost(String volumeName, String hostDataPath) throws Exception {
@@ -154,9 +154,9 @@ public class OrchestrationVolumeFacade extends OrchestrationRuntime<Orchestratio
         getVolume(volumeName);
         Log.infof("Moving data from volume '%s' to host path '%s'", volumeName, hostDataPath);
         Path directory = Paths.get(hostDataPath);
-        String target = VOLUME_PATH.get(DockerVolumeType.DATA) + "/" + directory.getFileName() + "/";
-        runtime.runWithDownload(Map.of(VOLUME_PATH.get(DockerVolumeType.INPUT), volumeName), directory,
-                "mkdir -p " + shellQuote(target) + "; " + buildCopyCommand(VOLUME_PATH.get(DockerVolumeType.INPUT) + "/.", target));
+        String target = VOLUME_PATH.get(VolumeType.DATA) + "/" + directory.getFileName() + "/";
+        runtime.runWithDownload(Map.of(VOLUME_PATH.get(VolumeType.INPUT), volumeName), directory,
+                "mkdir -p " + shellQuote(target) + "; " + buildCopyCommand(VOLUME_PATH.get(VolumeType.INPUT) + "/.", target));
     }
 
     @Override
@@ -185,8 +185,8 @@ public class OrchestrationVolumeFacade extends OrchestrationRuntime<Orchestratio
     }
 
     private Map<String, String> inputAndOutput(String inputVolumeName, String outputVolumeName) {
-        return Map.of(VOLUME_PATH.get(DockerVolumeType.INPUT), inputVolumeName,
-                VOLUME_PATH.get(DockerVolumeType.OUTPUT), outputVolumeName);
+        return Map.of(VOLUME_PATH.get(VolumeType.INPUT), inputVolumeName,
+                VOLUME_PATH.get(VolumeType.OUTPUT), outputVolumeName);
     }
 
     private void requireVolumeName(String volumeName) {

@@ -1,6 +1,6 @@
 package bio.cosy.featurecloud.orchestration.docker;
 
-public enum DockerLabels {
+public enum ContainerLabels {
     FEATURE_CLOUD_VERSION("featurecloud.version"),
     SYSTEM_NAME("system_name"),
     FEATURE_CLOUD_APP_ID("featurecloud.app.id"),
@@ -19,7 +19,7 @@ public enum DockerLabels {
 
     private String name;
 
-    DockerLabels(String name) {
+    ContainerLabels(String name) {
         this.name = name;
     }
 

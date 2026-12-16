@@ -1,5 +1,5 @@
 package bio.cosy.featurecloud.orchestration.docker;
 
-public enum DockerVolumeType {
+public enum VolumeType {
     INPUT, OUTPUT, DATA
 }

@@ -17,7 +17,7 @@ import java.util.Optional;
 
 @ApplicationScoped
 @Typed(OrchestrationAppFacade.class)
-public class OrchestrationAppFacade extends OrchestrationRuntime<OrchestrationAppService> implements OrchestrationAppService {
+public class OrchestrationAppFacade extends RuntimeFacade<OrchestrationAppService> implements OrchestrationAppService {
 
     @Override
     public ContainerDTO startApplication(StartAppDTO dto) {

@@ -16,7 +16,7 @@ import java.util.Map;
 @Mapper(config = QuarkusMappingConfig.class, nullValueCheckStrategy = NullValueCheckStrategy.ALWAYS)
 public interface KubernetesVolumeMapper {
 
-    String NAME_KEY = "featurecloud.volume.name";
+    String VOLUME_NAME_KEY = "featurecloud.volume.name";
 
     @Mapping(target = "name", source = "metadata", qualifiedByName = "nameOf")
     @Mapping(target = "labels", source = "metadata.labels")
@@ -28,8 +28,8 @@ public interface KubernetesVolumeMapper {
 
     @Named("nameOf")
     default String nameOf(ObjectMeta metadata) {
-        if (metadata.getAnnotations() != null && metadata.getAnnotations().containsKey(NAME_KEY)) {
-            return metadata.getAnnotations().get(NAME_KEY);
+        if (metadata.getAnnotations() != null && metadata.getAnnotations().containsKey(VOLUME_NAME_KEY)) {
+            return metadata.getAnnotations().get(VOLUME_NAME_KEY);
         }
         return metadata.getName();
     }

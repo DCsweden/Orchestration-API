@@ -1,5 +1,5 @@
 import bio.cosy.featurecloud.orchestration.api.orchestration.volume.dto.VolumeDTO;
-import bio.cosy.featurecloud.orchestration.docker.DockerVolumeType;
+import bio.cosy.featurecloud.orchestration.docker.VolumeType;
 import bio.cosy.featurecloud.orchestration.docker.LabelsHelper;
 import bio.cosy.featurecloud.orchestration.service.OrchestrationVolumeFacade;
 import io.fabric8.kubernetes.client.KubernetesClient;
@@ -39,12 +39,12 @@ public class VolumeKubernetesTest {
         Files.writeString(upload, "a,b\n1,2\n");
         Path download = Files.createTempDirectory("download-");
         try {
-            VolumeDTO created = orchestrationVolumeFacade.createVolume(1L, DockerVolumeType.INPUT, input);
+            VolumeDTO created = orchestrationVolumeFacade.createVolume(1L, VolumeType.INPUT, input);
             assertEquals(input, created.getName());
             assertTrue(LabelsHelper.isOwned(created.getLabels()));
 
             orchestrationVolumeFacade.moveDataToWorkspace(input, upload, "data.csv");
-            orchestrationVolumeFacade.createVolume(1L, DockerVolumeType.OUTPUT, output);
+            orchestrationVolumeFacade.createVolume(1L, VolumeType.OUTPUT, output);
             orchestrationVolumeFacade.moveDataFromInputToOutput(input, output);
             orchestrationVolumeFacade.moveDataToHost(output, download.toString());
 

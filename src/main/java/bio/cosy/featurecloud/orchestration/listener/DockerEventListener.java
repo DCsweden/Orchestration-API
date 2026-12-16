@@ -1,7 +1,7 @@
 package bio.cosy.featurecloud.orchestration.listener;
 
 import bio.cosy.featurecloud.orchestration.api.orchestration.container.ContainerLifecycleBO;
-import bio.cosy.featurecloud.orchestration.docker.DockerLabels;
+import bio.cosy.featurecloud.orchestration.docker.ContainerLabels;
 import bio.cosy.featurecloud.orchestration.docker.LabelsHelper;
 import com.github.dockerjava.api.DockerClient;
 import com.github.dockerjava.api.async.ResultCallback;
@@ -95,7 +95,7 @@ public class DockerEventListener {
             Map<String, String> attributes = event.getActor().getAttributes() == null
                     ? Map.of() : event.getActor().getAttributes();
             containerLifecycleBO.finish(id, exitCodeOf(attributes),
-                    PIPELINE_VERSION.equals(attributes.get(DockerLabels.FEATURE_CLOUD_PIPELINE_VERSION.toString())));
+                    PIPELINE_VERSION.equals(attributes.get(ContainerLabels.FEATURE_CLOUD_PIPELINE_VERSION.toString())));
         } catch (Exception e) {
             Log.errorf(e, "Handling Docker event %s of container %s failed", event.getAction(), id);
         }

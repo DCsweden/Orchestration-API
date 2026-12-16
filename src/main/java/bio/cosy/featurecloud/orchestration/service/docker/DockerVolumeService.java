@@ -2,7 +2,7 @@ package bio.cosy.featurecloud.orchestration.service.docker;
 
 import bio.cosy.featurecloud.orchestration.api.orchestration.volume.dto.VolumeDTO;
 import bio.cosy.featurecloud.orchestration.config.ContainerConfig;
-import bio.cosy.featurecloud.orchestration.docker.DockerVolumeType;
+import bio.cosy.featurecloud.orchestration.docker.VolumeType;
 import bio.cosy.featurecloud.orchestration.docker.LabelsHelper;
 import bio.cosy.featurecloud.orchestration.service.docker.mapper.DockerVolumeMapper;
 import bio.cosy.featurecloud.orchestration.service.interfaces.OrchestrationVolumeService;
@@ -121,7 +121,7 @@ public class DockerVolumeService implements OrchestrationVolumeService {
     public void runWithUpload(Map<String, String> volumesByPath, Path file, String command) throws Exception {
         List<Mount> mounts = volumeMounts(volumesByPath);
         if (!usesTransferVolume()) {
-            mounts.add(hostMount(file.getParent().toAbsolutePath().toString(), VOLUME_PATH.get(DockerVolumeType.DATA)));
+            mounts.add(hostMount(file.getParent().toAbsolutePath().toString(), VOLUME_PATH.get(VolumeType.DATA)));
             runCopy(mounts, command);
             return;
         }
@@ -142,7 +142,7 @@ public class DockerVolumeService implements OrchestrationVolumeService {
         List<Mount> mounts = volumeMounts(volumesByPath);
         String dirName = directory.getFileName().toString();
         if (!usesTransferVolume()) {
-            mounts.add(hostMount(directory.toAbsolutePath().toString(), VOLUME_PATH.get(DockerVolumeType.DATA) + "/" + dirName));
+            mounts.add(hostMount(directory.toAbsolutePath().toString(), VOLUME_PATH.get(VolumeType.DATA) + "/" + dirName));
             runCopy(mounts, command);
             return;
         }
@@ -157,7 +157,7 @@ public class DockerVolumeService implements OrchestrationVolumeService {
         }
     }
 
-    public static Mount volumeMount(String volumeName, DockerVolumeType type) {
+    public static Mount volumeMount(String volumeName, VolumeType type) {
         return volumeMount(volumeName, VOLUME_PATH.get(type));
     }
 
@@ -184,7 +184,7 @@ public class DockerVolumeService implements OrchestrationVolumeService {
 
     // the transfer volume holds the staged files at its root
     private Mount transferMount() {
-        return volumeMount(containerConfig.fileTransferVolume().name().orElseThrow(), VOLUME_PATH.get(DockerVolumeType.DATA));
+        return volumeMount(containerConfig.fileTransferVolume().name().orElseThrow(), VOLUME_PATH.get(VolumeType.DATA));
     }
 
     private boolean usesTransferVolume() {

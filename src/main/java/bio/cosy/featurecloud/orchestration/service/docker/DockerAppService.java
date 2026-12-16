@@ -6,8 +6,8 @@ import bio.cosy.featurecloud.orchestration.api.orchestration.container.dto.Conta
 import bio.cosy.featurecloud.orchestration.api.orchestration.container.dto.ContainerState;
 import bio.cosy.featurecloud.orchestration.api.orchestration.workflow.StartWorkflowNodeDTO;
 import bio.cosy.featurecloud.orchestration.config.ContainerConfig;
-import bio.cosy.featurecloud.orchestration.docker.DockerLabels;
-import bio.cosy.featurecloud.orchestration.docker.DockerVolumeType;
+import bio.cosy.featurecloud.orchestration.docker.ContainerLabels;
+import bio.cosy.featurecloud.orchestration.docker.VolumeType;
 import bio.cosy.featurecloud.orchestration.docker.LabelsHelper;
 import bio.cosy.featurecloud.orchestration.service.interfaces.OrchestrationAppService;
 import bio.cosy.featurecloud.orchestration.service.docker.mapper.DockerContainerMapper;
@@ -171,10 +171,10 @@ public class DockerAppService implements OrchestrationAppService {
 
         List<Mount> mounts = new ArrayList<>();
         if (StringUtils.isNotBlank(inputVolumeName)) {
-            mounts.add(volumeMount(inputVolumeName, DockerVolumeType.INPUT));
+            mounts.add(volumeMount(inputVolumeName, VolumeType.INPUT));
         }
         if (StringUtils.isNotBlank(outputVolumeName)) {
-            mounts.add(volumeMount(outputVolumeName, DockerVolumeType.OUTPUT));
+            mounts.add(volumeMount(outputVolumeName, VolumeType.OUTPUT));
         }
         // without "none" docker attaches the default bridge with internet access; dedicated networks follow later
         HostConfig hostConfig = limitedHostConfig(dto.getNeedsHostAccess())
@@ -185,7 +185,7 @@ public class DockerAppService implements OrchestrationAppService {
         dto.getEnvironments().stream()
                 .filter(env -> env.startsWith(APP_ID_ENV))
                 .findFirst()
-                .ifPresent(env -> labels.put(DockerLabels.FEATURE_CLOUD_WORKFLOW_STEP.toString(), env.substring(APP_ID_ENV.length())));
+                .ifPresent(env -> labels.put(ContainerLabels.FEATURE_CLOUD_WORKFLOW_STEP.toString(), env.substring(APP_ID_ENV.length())));
 
         return createAndStart(dto.getAppImage(), dto.getContainerName(), labels, dto.getEnvironments(), hostConfig);
     }

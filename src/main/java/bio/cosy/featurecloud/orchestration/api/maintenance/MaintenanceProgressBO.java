@@ -1,7 +1,7 @@
 package bio.cosy.featurecloud.orchestration.api.maintenance;
 
 import bio.cosy.featurecloud.orchestration.config.UpdaterConfig;
-import bio.cosy.featurecloud.orchestration.docker.DockerLabels;
+import bio.cosy.featurecloud.orchestration.docker.ContainerLabels;
 import bio.cosy.featurecloud.orchestration.docker.LabelsHelper;
 import bio.cosy.featurecloud.orchestration.helper.LogHelper;
 import bio.cosy.featurecloud.orchestration.service.OrchestrationAppFacade;
@@ -151,6 +151,6 @@ public class MaintenanceProgressBO {
     }
 
     private static MaintenanceMode modeOf(ContainerDTO container) {
-        return MaintenanceMode.valueOf(container.getLabels().get(DockerLabels.FL_NET_MAINTENANCE_MODE.toString()));
+        return MaintenanceMode.valueOf(container.getLabels().get(ContainerLabels.FL_NET_MAINTENANCE_MODE.toString()));
     }
 }

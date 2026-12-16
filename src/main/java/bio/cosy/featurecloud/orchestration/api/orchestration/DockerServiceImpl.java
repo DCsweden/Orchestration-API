@@ -22,7 +22,7 @@ public class DockerServiceImpl implements DockerService {
     OrchestrationCleanupFacade orchestrationCleanupFacade;
 
     @Inject
-    OrchestrationRegistryFacade dockerRegistryService;
+    OrchestrationRegistryFacade orchestrationRegistryFacade;
 
     @Override
     public ContainerRuntimeInfoDTO getInfo() {
@@ -31,17 +31,17 @@ public class DockerServiceImpl implements DockerService {
 
     @Override
     public RegistryImagesDTO getRegistryImages() {
-        return dockerRegistryService.getRegistryImages();
+        return orchestrationRegistryFacade.getRegistryImages();
     }
 
     @Override
     public boolean imageExistsInRegistry(String name) {
-        return dockerRegistryService.imageExistsInRegistry(name);
+        return orchestrationRegistryFacade.imageExistsInRegistry(name);
     }
 
     @Override
     public String resolveToolImage(String slug, String commitHash) {
-        return dockerRegistryService.resolveToolImage(slug, commitHash);
+        return orchestrationRegistryFacade.resolveToolImage(slug, commitHash);
     }
 
     @Override

@@ -2,7 +2,7 @@ import bio.cosy.featurecloud.orchestration.api.orchestration.workflow.StartWorkf
 import bio.cosy.featurecloud.orchestration.api.orchestration.workflow.actions.WorkflowNodeInputActionDTO;
 import org.junit.jupiter.api.Test;
 import io.quarkus.test.junit.QuarkusTest;
-import bio.cosy.featurecloud.orchestration.docker.DockerLabels;
+import bio.cosy.featurecloud.orchestration.docker.ContainerLabels;
 import bio.cosy.featurecloud.orchestration.docker.LabelsHelper;
 import bio.cosy.featurecloud.orchestration.helper.ContainerNames;
 import bio.cosy.featurecloud.orchestration.helper.NamingService;
@@ -39,7 +39,7 @@ class BaseNameTest {
     void sharesTheNamespaceAcrossDtoTypes() {
         String prefix = NamingService.getSystemName().replaceAll("_", "-");
 
-        assertEquals(NamingService.getSystemName(), LabelsHelper.createLabels().get(DockerLabels.SYSTEM_NAME.toString()));
+        assertEquals(NamingService.getSystemName(), LabelsHelper.createLabels().get(ContainerLabels.SYSTEM_NAME.toString()));
         assertTrue(workflowNode(1L).getContainerName().startsWith(prefix));
         assertTrue(ContainerNames.appContainer(1L, 2L).startsWith(prefix));
         assertTrue(ContainerNames.pipelineContainer(3L).startsWith(prefix));

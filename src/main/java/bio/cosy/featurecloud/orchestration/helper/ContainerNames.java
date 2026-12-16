@@ -1,6 +1,6 @@
 package bio.cosy.featurecloud.orchestration.helper;
 
-import bio.cosy.featurecloud.orchestration.docker.DockerVolumeType;
+import bio.cosy.featurecloud.orchestration.docker.VolumeType;
 
 public class ContainerNames {
 
@@ -17,14 +17,14 @@ public class ContainerNames {
     }
 
     public static String inputVolume(Long workflowId, Long workflowNodeId) {
-        return volume(workflowNodeContainer(workflowId, workflowNodeId), DockerVolumeType.INPUT);
+        return volume(workflowNodeContainer(workflowId, workflowNodeId), VolumeType.INPUT);
     }
 
     public static String outputVolume(Long workflowId, Long workflowNodeId) {
-        return volume(workflowNodeContainer(workflowId, workflowNodeId), DockerVolumeType.OUTPUT);
+        return volume(workflowNodeContainer(workflowId, workflowNodeId), VolumeType.OUTPUT);
     }
 
-    private static String volume(String containerName, DockerVolumeType type) {
+    private static String volume(String containerName, VolumeType type) {
         return containerName + "_volume_" + type.toString().toLowerCase();
     }
 

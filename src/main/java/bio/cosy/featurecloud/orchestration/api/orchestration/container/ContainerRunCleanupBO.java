@@ -98,12 +98,13 @@ public class ContainerRunCleanupBO {
             containerLifecycleBO.markGone(containerId);
             return;
         }
-        if (container.get().getState().isAlive()) {
+        if (!container.get().getState().isFinished()) {
             return;
         }
         if (run.getStatus() == OrchestrationEntityStatus.STARTED) {
             Long exitCode = container.get().getExitCode();
-            Log.infof("Container %s of run %d exited with %s unobserved", containerId, run.getId(), exitCode);
+            Log.infof("Container %s of run %d ended (%s, %s) with %s unobserved",
+                    containerId, run.getId(), container.get().getState(), container.get().getStatus(), exitCode);
             containerLifecycleBO.finish(containerId, exitCode == null ? null : exitCode.intValue(), false);
         }
     }

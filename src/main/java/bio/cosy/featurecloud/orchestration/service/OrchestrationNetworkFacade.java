@@ -1,5 +1,6 @@
 package bio.cosy.featurecloud.orchestration.service;
 
+import bio.cosy.featurecloud.orchestration.config.ContainerRuntime;
 import bio.cosy.featurecloud.orchestration.helper.RegexHelper;
 import bio.cosy.featurecloud.orchestration.docker.ContainerNetworkAccess;
 import bio.cosy.featurecloud.orchestration.service.interfaces.OrchestrationNetworkService;
@@ -14,7 +15,7 @@ import java.util.Set;
 
 @ApplicationScoped
 @Typed(OrchestrationNetworkFacade.class)
-public class OrchestrationNetworkFacade extends OrchestrationRuntime<OrchestrationNetworkService> implements OrchestrationNetworkService {
+public class OrchestrationNetworkFacade extends RuntimeFacade<OrchestrationNetworkService> implements OrchestrationNetworkService {
 
 
     public void ensureAccessIsConfigured(ContainerNetworkAccess access) {
@@ -75,6 +76,10 @@ public class OrchestrationNetworkFacade extends OrchestrationRuntime<Orchestrati
     private void requireLearningApiReachable() {
         if (learningApi().isPresent()) {
             return;
+        }
+        if (containerConfig.runtime() == ContainerRuntime.KUBERNETES) {
+            throw new IllegalStateException("Container requires learning api: 'container.network.learning' is not "
+                    + "configured, kubernetes ignores 'container.network.names'.");
         }
         if (hasConfiguredNetworks()) {
             Log.debug("'container.network.learning' is not configured; containers reach the learning API "

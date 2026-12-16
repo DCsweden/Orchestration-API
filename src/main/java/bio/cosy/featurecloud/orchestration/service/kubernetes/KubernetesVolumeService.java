@@ -2,7 +2,7 @@ package bio.cosy.featurecloud.orchestration.service.kubernetes;
 
 import bio.cosy.featurecloud.orchestration.api.orchestration.volume.dto.VolumeDTO;
 import bio.cosy.featurecloud.orchestration.config.ContainerConfig;
-import bio.cosy.featurecloud.orchestration.docker.DockerVolumeType;
+import bio.cosy.featurecloud.orchestration.docker.VolumeType;
 import bio.cosy.featurecloud.orchestration.docker.LabelsHelper;
 import bio.cosy.featurecloud.orchestration.service.interfaces.OrchestrationVolumeService;
 import bio.cosy.featurecloud.orchestration.service.kubernetes.mapper.KubernetesVolumeMapper;
@@ -82,7 +82,7 @@ public class KubernetesVolumeService implements OrchestrationVolumeService {
                 .withNewMetadata()
                 .withName(KubernetesAppService.resourceNameOf(name))
                 .withLabels(labels)
-                .addToAnnotations(KubernetesVolumeMapper.NAME_KEY, name)
+                .addToAnnotations(KubernetesVolumeMapper.VOLUME_NAME_KEY, name)
                 .endMetadata()
                 .withNewSpec()
                 .withAccessModes("ReadWriteOnce")
@@ -114,7 +114,7 @@ public class KubernetesVolumeService implements OrchestrationVolumeService {
     public void runWithUpload(Map<String, String> volumesByPath, Path file, String command) throws Exception {
         String podName = startHelper(volumesByPath);
         try {
-            String target = VOLUME_PATH.get(DockerVolumeType.DATA) + "/" + file.getFileName();
+            String target = VOLUME_PATH.get(VolumeType.DATA) + "/" + file.getFileName();
             if (!helper(podName).file(target).upload(file)) {
                 throw new IllegalStateException("Upload of " + file + " to helper pod " + podName + " failed");
             }
@@ -129,7 +129,7 @@ public class KubernetesVolumeService implements OrchestrationVolumeService {
         String podName = startHelper(volumesByPath);
         try {
             exec(podName, command);
-            String source = VOLUME_PATH.get(DockerVolumeType.DATA) + "/" + directory.getFileName();
+            String source = VOLUME_PATH.get(VolumeType.DATA) + "/" + directory.getFileName();
             for (String file : exec(podName, "cd '" + source + "' && find . -type f").lines().toList()) {
                 String relative = file.substring(2);
                 Path target = directory.resolve(relative).normalize();
@@ -167,7 +167,7 @@ public class KubernetesVolumeService implements OrchestrationVolumeService {
         List<Volume> volumes = new ArrayList<>();
         List<VolumeMount> mounts = new ArrayList<>();
         volumes.add(new VolumeBuilder().withName("data").withNewEmptyDir().endEmptyDir().build());
-        mounts.add(new VolumeMountBuilder().withName("data").withMountPath(VOLUME_PATH.get(DockerVolumeType.DATA)).build());
+        mounts.add(new VolumeMountBuilder().withName("data").withMountPath(VOLUME_PATH.get(VolumeType.DATA)).build());
         volumesByPath.forEach((path, volumeName) -> {
             String volume = "volume-" + volumes.size();
             volumes.add(new VolumeBuilder()
