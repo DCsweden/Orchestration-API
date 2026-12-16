@@ -1,4 +1,4 @@
-import bio.cosy.featurecloud.orchestration.api.orchestration.image.ContainerImageBO;
+import bio.cosy.flnet.orchestration.api.orchestration.image.ContainerImageBO;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;

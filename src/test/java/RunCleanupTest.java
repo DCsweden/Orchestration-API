@@ -1,5 +1,5 @@
-import bio.cosy.featurecloud.orchestration.api.orchestration.container.OpenRunsDTO;
-import bio.cosy.featurecloud.orchestration.api.orchestration.container.StartAppDTO;
+import bio.cosy.flnet.orchestration.api.orchestration.container.OpenRunsDTO;
+import bio.cosy.flnet.orchestration.api.orchestration.container.StartAppDTO;
 import io.quarkus.test.common.QuarkusTestResource;
 import io.quarkus.test.junit.QuarkusTest;
 import io.restassured.http.ContentType;

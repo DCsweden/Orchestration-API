@@ -1,7 +1,7 @@
-import bio.cosy.featurecloud.orchestration.docker.ContainerNetworkAccess;
-import bio.cosy.featurecloud.orchestration.docker.LabelsHelper;
-import bio.cosy.featurecloud.orchestration.service.OrchestrationNetworkFacade;
-import bio.cosy.featurecloud.orchestration.service.interfaces.OrchestrationNetworkExternalDBService;
+import bio.cosy.flnet.orchestration.docker.ContainerNetworkAccess;
+import bio.cosy.flnet.orchestration.docker.LabelsHelper;
+import bio.cosy.flnet.orchestration.service.OrchestrationNetworkFacade;
+import bio.cosy.flnet.orchestration.service.interfaces.OrchestrationNetworkExternalDBService;
 import io.fabric8.kubernetes.api.model.HostAlias;
 import io.fabric8.kubernetes.api.model.HostAliasBuilder;
 import io.fabric8.kubernetes.api.model.Pod;

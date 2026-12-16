@@ -1,4 +1,4 @@
-import bio.cosy.featurecloud.orchestration.api.orchestration.DockerService;
+import bio.cosy.flnet.orchestration.api.orchestration.DockerService;
 import io.quarkus.test.common.http.TestHTTPEndpoint;
 import io.quarkus.test.junit.QuarkusTest;
 import io.restassured.http.ContentType;

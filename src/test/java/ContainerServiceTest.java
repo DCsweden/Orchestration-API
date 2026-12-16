@@ -1,16 +1,14 @@
-import bio.cosy.featurecloud.orchestration.api.info.RuntimeResourcesDTO;
-import bio.cosy.featurecloud.orchestration.api.orchestration.container.StartAppDTO;
-import bio.cosy.featurecloud.orchestration.service.OrchestrationInfoFacade;
-import bio.cosy.featurecloud.orchestration.api.orchestration.container.dto.CreateContainerResponseDTO;
+import bio.cosy.flnet.orchestration.api.info.RuntimeResourcesDTO;
+import bio.cosy.flnet.orchestration.api.orchestration.container.StartAppDTO;
+import bio.cosy.flnet.orchestration.service.OrchestrationInfoFacade;
+import bio.cosy.flnet.orchestration.api.orchestration.container.dto.CreateContainerResponseDTO;
 import io.quarkus.test.junit.QuarkusTest;
 import io.quarkus.test.common.QuarkusTestResource;
 import io.restassured.http.ContentType;
-import io.restassured.response.Response;
 import jakarta.inject.Inject;
 import jakarta.transaction.Transactional;
 import org.junit.jupiter.api.*;
 
-import java.io.InputStream;
 import java.util.List;
 
 import static io.restassured.RestAssured.given;

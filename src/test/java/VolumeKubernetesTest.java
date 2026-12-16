@@ -1,7 +1,7 @@
-import bio.cosy.featurecloud.orchestration.api.orchestration.volume.dto.VolumeDTO;
-import bio.cosy.featurecloud.orchestration.docker.VolumeType;
-import bio.cosy.featurecloud.orchestration.docker.LabelsHelper;
-import bio.cosy.featurecloud.orchestration.service.OrchestrationVolumeFacade;
+import bio.cosy.flnet.orchestration.api.orchestration.volume.dto.VolumeDTO;
+import bio.cosy.flnet.orchestration.docker.VolumeType;
+import bio.cosy.flnet.orchestration.docker.LabelsHelper;
+import bio.cosy.flnet.orchestration.service.OrchestrationVolumeFacade;
 import io.fabric8.kubernetes.client.KubernetesClient;
 import io.quarkus.test.common.WithTestResource;
 import io.quarkus.test.junit.QuarkusTest;

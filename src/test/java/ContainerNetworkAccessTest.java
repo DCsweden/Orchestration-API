@@ -1,4 +1,4 @@
-import bio.cosy.featurecloud.orchestration.docker.ContainerNetworkAccess;
+import bio.cosy.flnet.orchestration.docker.ContainerNetworkAccess;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertFalse;

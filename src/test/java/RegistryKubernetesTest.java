@@ -1,5 +1,5 @@
-import bio.cosy.featurecloud.orchestration.api.orchestration.image.ContainerImageBO;
-import bio.cosy.featurecloud.orchestration.service.interfaces.OrchestrationRegistryService;
+import bio.cosy.flnet.orchestration.api.orchestration.image.ContainerImageBO;
+import bio.cosy.flnet.orchestration.service.interfaces.OrchestrationRegistryService;
 import io.quarkus.test.common.WithTestResource;
 import io.quarkus.test.junit.QuarkusTest;
 import io.smallrye.common.annotation.Identifier;

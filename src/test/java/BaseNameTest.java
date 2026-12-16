@@ -1,11 +1,11 @@
-import bio.cosy.featurecloud.orchestration.api.orchestration.workflow.StartWorkflowNodeDTO;
-import bio.cosy.featurecloud.orchestration.api.orchestration.workflow.actions.WorkflowNodeInputActionDTO;
+import bio.cosy.flnet.orchestration.api.orchestration.workflow.StartWorkflowNodeDTO;
+import bio.cosy.flnet.orchestration.api.orchestration.workflow.actions.WorkflowNodeInputActionDTO;
 import org.junit.jupiter.api.Test;
 import io.quarkus.test.junit.QuarkusTest;
-import bio.cosy.featurecloud.orchestration.docker.ContainerLabels;
-import bio.cosy.featurecloud.orchestration.docker.LabelsHelper;
-import bio.cosy.featurecloud.orchestration.helper.ContainerNames;
-import bio.cosy.featurecloud.orchestration.helper.NamingService;
+import bio.cosy.flnet.orchestration.docker.ContainerLabels;
+import bio.cosy.flnet.orchestration.docker.LabelsHelper;
+import bio.cosy.flnet.orchestration.helper.ContainerNames;
+import bio.cosy.flnet.orchestration.helper.NamingService;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;

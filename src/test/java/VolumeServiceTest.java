@@ -1,8 +1,8 @@
-import bio.cosy.featurecloud.orchestration.api.orchestration.volume.VolumeService;
-import bio.cosy.featurecloud.orchestration.api.orchestration.workflow.StartWorkflowNodeDTO;
-import bio.cosy.featurecloud.orchestration.docker.LabelsHelper;
-import bio.cosy.featurecloud.orchestration.service.OrchestrationCleanupFacade;
-import bio.cosy.featurecloud.orchestration.service.OrchestrationVolumeFacade;
+import bio.cosy.flnet.orchestration.api.orchestration.volume.VolumeService;
+import bio.cosy.flnet.orchestration.api.orchestration.workflow.StartWorkflowNodeDTO;
+import bio.cosy.flnet.orchestration.docker.LabelsHelper;
+import bio.cosy.flnet.orchestration.service.OrchestrationCleanupFacade;
+import bio.cosy.flnet.orchestration.service.OrchestrationVolumeFacade;
 import com.github.dockerjava.api.DockerClient;
 import com.github.dockerjava.api.exception.NotFoundException;
 import io.quarkus.test.common.http.TestHTTPEndpoint;
