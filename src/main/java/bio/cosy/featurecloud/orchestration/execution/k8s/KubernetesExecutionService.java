@@ -14,10 +14,14 @@ import bio.cosy.featurecloud.orchestration.execution.AppStatus;
 import bio.cosy.featurecloud.orchestration.execution.KubernetesBackend;
 import bio.cosy.featurecloud.orchestration.helper.NamingService;
 import bio.cosy.featurecloud.orchestration.service.DockerVolumeService;
+import io.fabric8.kubernetes.api.model.Container;
+import io.fabric8.kubernetes.api.model.ContainerBuilder;
+import io.fabric8.kubernetes.api.model.ContainerState;
 import io.fabric8.kubernetes.api.model.ContainerStatus;
 import io.fabric8.kubernetes.api.model.DeletionPropagation;
 import io.fabric8.kubernetes.api.model.EnvVar;
 import io.fabric8.kubernetes.api.model.LocalObjectReference;
+import io.fabric8.kubernetes.api.model.ObjectMeta;
 import io.fabric8.kubernetes.api.model.OwnerReferenceBuilder;
 import io.fabric8.kubernetes.api.model.PersistentVolumeClaim;
 import io.fabric8.kubernetes.api.model.PersistentVolumeClaimBuilder;
@@ -65,6 +69,7 @@ import org.eclipse.microprofile.config.inject.ConfigProperty;
 
 import java.io.BufferedReader;
 import java.io.InputStreamReader;
+import java.net.InetAddress;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -130,6 +135,34 @@ public class KubernetesExecutionService implements AppExecutionService {
 
     @ConfigProperty(name = "orch.kubernetes.internal-cidrs")
     Optional<List<String>> internalCidrs;
+
+    // Where a run may send DNS queries: the cluster DNS pods, not any server
+    // on port 53, which would let a run without internet access send data out.
+    @ConfigProperty(name = "orch.kubernetes.dns.namespace", defaultValue = "kube-system")
+    String dnsNamespace = "kube-system";
+
+    @ConfigProperty(name = "orch.kubernetes.dns.pod-labels", defaultValue = "k8s-app=kube-dns")
+    List<String> dnsPodLabels = List.of("k8s-app=kube-dns");
+
+    // The port the DNS pods listen on (after the Service's port mapping):
+    // 53 on AKS, GKE, EKS and k3s, 5353 on OpenShift.
+    @ConfigProperty(name = "orch.kubernetes.dns.ports", defaultValue = "53")
+    List<Integer> dnsPorts = List.of(53);
+
+    // Image of the init container that holds a run back until its
+    // NetworkPolicy is in force (see isolationCheck). Needs sh, nc and date.
+    @ConfigProperty(name = "orch.kubernetes.isolation-check.image", defaultValue = "busybox:1.36")
+    String isolationCheckImage = "busybox:1.36";
+
+    @ConfigProperty(name = "orch.kubernetes.isolation-check.timeout-seconds", defaultValue = "120")
+    int isolationCheckTimeoutSeconds = 120;
+
+    @ConfigProperty(name = "quarkus.http.port", defaultValue = "8080")
+    int httpPort = 8080;
+
+    // This orch-api's own address, which no run may reach; null when it
+    // can't be determined. Overridable in tests.
+    String selfAddress = ownAddress();
 
     @ConfigProperty(name = "orch.execution-backend", defaultValue = "docker")
     String executionBackend;
@@ -277,8 +310,8 @@ public class KubernetesExecutionService implements AppExecutionService {
                             // service account, no environment variables naming its Services.
                             .withAutomountServiceAccountToken(false)
                             .withEnableServiceLinks(false)
-                            .addNewContainerLike(new io.fabric8.kubernetes.api.model.Container())
-                                .withName("tool")
+                            .addNewContainerLike(new Container())
+                                .withName(TOOL_CONTAINER)
                                 .withImage(image)
                                 .withEnv(envVars)
                                 .withVolumeMounts(mounts)
@@ -294,6 +327,15 @@ public class KubernetesExecutionService implements AppExecutionService {
                     .editTemplate()
                         .editSpec()
                             .withImagePullSecrets(new LocalObjectReference(secretName))
+                        .endSpec()
+                    .endTemplate()
+                .endSpec());
+
+        isolationCheck(name, needsInternetAccess).ifPresent(check -> podSpecBuilder
+                .editSpec()
+                    .editTemplate()
+                        .editSpec()
+                            .withInitContainers(check)
                         .endSpec()
                     .endTemplate()
                 .endSpec());
@@ -446,11 +488,10 @@ public class KubernetesExecutionService implements AppExecutionService {
         }
 
         // DNS is always allowed — an otherwise-correct policy that also blocks
-        // DNS tends to fail in confusing, indirect ways.
-        egress.add(new NetworkPolicyEgressRuleBuilder()
-                .addNewPort().withProtocol("UDP").withNewPort(53).endPort()
-                .addNewPort().withProtocol("TCP").withNewPort(53).endPort()
-                .build());
+        // DNS tends to fail in confusing, indirect ways — but only to the
+        // cluster DNS pods. A rule on port 53 without a target would let a run
+        // reach any server on that port, outside the cluster too.
+        egress.add(dnsRule());
 
         if (needsInternetAccess) {
             // The cloud instance metadata service (169.254.169.254 on AKS, GKE
@@ -493,6 +534,143 @@ public class KubernetesExecutionService implements AppExecutionService {
         client.network().v1().networkPolicies().inNamespace(namespace()).resource(policy).create();
         Log.infof("[k8s] NetworkPolicy %s created (peers=%s, needsInternetAccess=%s)",
                 policy.getMetadata().getName(), peers.stream().map(Peer::address).toList(), needsInternetAccess);
+    }
+
+    NetworkPolicyEgressRule dnsRule() {
+        NetworkPolicyEgressRuleBuilder rule = new NetworkPolicyEgressRuleBuilder()
+                .addNewTo()
+                    .withNewNamespaceSelector()
+                        .withMatchLabels(Map.of("kubernetes.io/metadata.name", dnsNamespace))
+                    .endNamespaceSelector()
+                    .withNewPodSelector()
+                        .withMatchLabels(labelMap(dnsPodLabels, "orch.kubernetes.dns.pod-labels"))
+                    .endPodSelector()
+                .endTo();
+        for (int port : dnsPorts) {
+            rule.addNewPort().withProtocol("UDP").withNewPort(port).endPort()
+                    .addNewPort().withProtocol("TCP").withNewPort(port).endPort();
+        }
+        return rule.build();
+    }
+
+    static Map<String, String> labelMap(List<String> pairs, String property) {
+        Map<String, String> labels = new LinkedHashMap<>();
+        for (String pair : pairs) {
+            int eq = pair.indexOf('=');
+            if (eq <= 0 || eq == pair.length() - 1) {
+                throw new IllegalStateException("'" + property + "' must be a list of key=value, got '" + pair + "'");
+            }
+            labels.put(pair.substring(0, eq).trim(), pair.substring(eq + 1).trim());
+        }
+        if (labels.isEmpty()) {
+            throw new IllegalStateException("'" + property + "' must name at least one label");
+        }
+        return labels;
+    }
+
+    /**
+     * An init container that holds the run's tool back until the run's
+     * NetworkPolicy is in force, or fails the run after a timeout.
+     *
+     * <p>The CNI applies a policy to a Pod only after the Pod has its IP, so a
+     * freshly started tool can reach everything for a moment, including the
+     * cloud metadata service (seen on k3s and on EKS's VPC CNI, 2026-12-15).
+     * Creating the policy first doesn't help, and a scheduling gate holds the
+     * Pod back before it has an IP. An init container shares the Pod's network
+     * and IP, sees the same rules as the tool, and the tool starts only after
+     * it exits successfully. It waits until both hold:
+     * <ul>
+     *   <li>the learning API is reachable: the network is up and the run's
+     *       own allow rule is in force (a network that isn't ready yet would
+     *       otherwise look like a working block);</li>
+     *   <li>this orch-api is not: the isolation is in force. Skipped for a
+     *       run with internet access when internal CIDRs aren't configured,
+     *       because such a run may reach orch-api by design.</li>
+     * </ul>
+     */
+    Optional<Container> isolationCheck(String jobName, boolean needsInternetAccess) {
+        if (!networkIsolationEnabled) {
+            return Optional.empty();
+        }
+        String learning = learningAddressWithPort();
+        int colon = learning.lastIndexOf(':');
+        List<EnvVar> env = new ArrayList<>(List.of(
+                new EnvVar("LEARNING_HOST", learning.substring(0, colon), null),
+                new EnvVar("LEARNING_PORT", learning.substring(colon + 1), null),
+                new EnvVar("TIMEOUT_SECONDS", String.valueOf(isolationCheckTimeoutSeconds), null)));
+        boolean orchApiBlocked = !needsInternetAccess || (internalCidrs.isPresent() && !internalCidrs.get().isEmpty());
+        if (orchApiBlocked && selfAddress != null) {
+            env.add(new EnvVar("BLOCKED_HOST", selfAddress, null));
+            env.add(new EnvVar("BLOCKED_PORT", String.valueOf(httpPort), null));
+        } else if (orchApiBlocked) {
+            Log.warnf("[k8s] orch-api's own address is unknown, so Job %s only waits until the learning API is reachable", jobName);
+        }
+        return Optional.of(new ContainerBuilder()
+                .withName(ISOLATION_CHECK_CONTAINER)
+                .withImage(isolationCheckImage)
+                .withCommand("sh", "-c", ISOLATION_CHECK_SCRIPT)
+                // its last log line becomes the termination message, so a
+                // failed start says why
+                .withTerminationMessagePolicy("FallbackToLogsOnError")
+                .withEnv(env)
+                .withNewResources()
+                    .addToRequests("cpu", new Quantity("10m"))
+                    .addToRequests("memory", new Quantity("16Mi"))
+                    .addToLimits("memory", new Quantity("32Mi"))
+                .endResources()
+                .withNewSecurityContext()
+                    .withRunAsNonRoot(true)
+                    .withRunAsUser(65534L)
+                    .withAllowPrivilegeEscalation(false)
+                    .withReadOnlyRootFilesystem(true)
+                    .withNewCapabilities().withDrop("ALL").endCapabilities()
+                    .withNewSeccompProfile().withType("RuntimeDefault").endSeccompProfile()
+                .endSecurityContext()
+                .build());
+    }
+
+    /**
+     * The learning API's {@code <host>:<port>}. The isolation check needs the
+     * port: without it, it can't tell whether the run's policy is in force, and
+     * starting unchecked would reopen the gap.
+     */
+    private String learningAddressWithPort() {
+        String learning = learningApiPeer().address();
+        if (learning.lastIndexOf(':') <= 0) {
+            throw new IllegalStateException("'container.network.learning' must be <host>:<port> when network "
+                    + "isolation is enabled, got '" + learning + "'");
+        }
+        return learning;
+    }
+
+    static final String TOOL_CONTAINER = "tool";
+
+    static final String ISOLATION_CHECK_CONTAINER = "wait-for-isolation";
+
+    static final String ISOLATION_CHECK_SCRIPT = """
+            end=$(( $(date +%s) + TIMEOUT_SECONDS ))
+            while :; do
+              if nc -z -w 1 "$LEARNING_HOST" "$LEARNING_PORT" 2>/dev/null; then
+                if [ -z "$BLOCKED_HOST" ] || ! nc -z -w 1 "$BLOCKED_HOST" "$BLOCKED_PORT" 2>/dev/null; then
+                  echo "network isolation in force"
+                  exit 0
+                fi
+              fi
+              if [ "$(date +%s)" -ge "$end" ]; then
+                echo "network isolation not confirmed within ${TIMEOUT_SECONDS}s" >&2
+                exit 1
+              fi
+              sleep 0.2
+            done
+            """;
+
+    private static String ownAddress() {
+        try {
+            InetAddress address = InetAddress.getLocalHost();
+            return address.isLoopbackAddress() ? null : address.getHostAddress();
+        } catch (Exception e) {
+            return null;
+        }
     }
 
     /**
@@ -572,7 +750,7 @@ public class KubernetesExecutionService implements AppExecutionService {
         if (!networkIsolationEnabled) {
             return;
         }
-        learningApiPeer();
+        learningAddressWithPort();
         if (access.federatedLearning()) {
             controllerPeer();
         }
@@ -856,12 +1034,12 @@ public class KubernetesExecutionService implements AppExecutionService {
                 emitter.fail(new NotFoundException("No Pod found for Job " + id));
                 return;
             }
-            if (!awaitContainerStartedOrFinished(podName.get())) {
-                emitter.fail(new IllegalStateException(
-                        "Container for Job " + id + " did not start within " + LOG_ATTACH_TIMEOUT));
+            Optional<String> notStarted = awaitToolStartedOrFinished(podName.get());
+            if (notStarted.isPresent()) {
+                emitter.fail(new IllegalStateException("No logs for Job " + id + ": " + notStarted.get()));
                 return;
             }
-            try (LogWatch watch = client.pods().inNamespace(namespace()).withName(podName.get()).tailingLines(200).watchLog()) {
+            try (LogWatch watch = client.pods().inNamespace(namespace()).withName(podName.get()).inContainer(TOOL_CONTAINER).tailingLines(200).watchLog()) {
                 try (BufferedReader reader = new BufferedReader(new InputStreamReader(watch.getOutput(), StandardCharsets.UTF_8))) {
                     String line;
                     while ((line = reader.readLine()) != null) {
@@ -905,32 +1083,58 @@ public class KubernetesExecutionService implements AppExecutionService {
     }
 
     /**
-     * Waits until the container is running or has terminated. Terminated counts:
-     * a fast container may finish before we attach, and the Kubernetes API still
-     * serves the logs of a completed Pod.
+     * Waits until the tool container is running or has terminated. Terminated
+     * counts: a fast tool may finish before we attach, and the Kubernetes API
+     * still serves the logs of a completed Pod.
+     *
+     * @return empty once there are logs to read, otherwise why there never will be
      */
-    private boolean awaitContainerStartedOrFinished(String podName) {
+    private Optional<String> awaitToolStartedOrFinished(String podName) {
         long deadline = System.nanoTime() + LOG_ATTACH_TIMEOUT.toNanos();
         while (true) {
             Pod pod = client.pods().inNamespace(namespace()).withName(podName).get();
             if (pod == null) {
-                return false;
+                return Optional.of("Pod " + podName + " is gone");
             }
-            if (pod.getStatus() != null && pod.getStatus().getContainerStatuses() != null) {
-                boolean ready = pod.getStatus().getContainerStatuses().stream()
-                        .map(ContainerStatus::getState)
-                        .filter(Objects::nonNull)
-                        .anyMatch(state -> state.getRunning() != null || state.getTerminated() != null);
-                if (ready) {
-                    return true;
-                }
+            Optional<ContainerState> tool = toolState(pod);
+            if (tool.isPresent() && (tool.get().getRunning() != null || tool.get().getTerminated() != null)) {
+                return Optional.empty();
+            }
+            // e.g. the isolation check gave up, so the tool never starts
+            if (pod.getStatus() != null && "Failed".equals(pod.getStatus().getPhase())) {
+                return Optional.of("Pod " + podName + " failed before its tool started"
+                        + initFailure(pod).map(reason -> ": " + reason).orElse(""));
             }
             if (System.nanoTime() >= deadline || !sleepPoll()) {
-                Log.warnf("[k8s] Container in Pod %s still waiting after %s; giving up on logs",
-                        podName, LOG_ATTACH_TIMEOUT);
-                return false;
+                return Optional.of("its tool did not start within " + LOG_ATTACH_TIMEOUT);
             }
         }
+    }
+
+    private static Optional<ContainerState> toolState(Pod pod) {
+        if (pod.getStatus() == null || pod.getStatus().getContainerStatuses() == null) {
+            return Optional.empty();
+        }
+        return pod.getStatus().getContainerStatuses().stream()
+                .filter(status -> TOOL_CONTAINER.equals(status.getName()))
+                .map(ContainerStatus::getState)
+                .filter(Objects::nonNull)
+                .findFirst();
+    }
+
+    /** The termination message of the first init container that failed. */
+    private static Optional<String> initFailure(Pod pod) {
+        if (pod.getStatus() == null || pod.getStatus().getInitContainerStatuses() == null) {
+            return Optional.empty();
+        }
+        return pod.getStatus().getInitContainerStatuses().stream()
+                .map(ContainerStatus::getState)
+                .filter(state -> state != null && state.getTerminated() != null
+                        && state.getTerminated().getExitCode() != null && state.getTerminated().getExitCode() != 0)
+                .map(state -> state.getTerminated().getMessage())
+                .filter(StringUtils::isNotBlank)
+                .map(String::strip)
+                .findFirst();
     }
 
     private boolean sleepPoll() {
@@ -945,6 +1149,6 @@ public class KubernetesExecutionService implements AppExecutionService {
 
     private Optional<String> findPodName(String jobName) {
         PodList pods = client.pods().inNamespace(namespace()).withLabel("job-name", jobName).list();
-        return pods.getItems().stream().findFirst().map(Pod::getMetadata).map(io.fabric8.kubernetes.api.model.ObjectMeta::getName);
+        return pods.getItems().stream().findFirst().map(Pod::getMetadata).map(ObjectMeta::getName);
     }
 }
