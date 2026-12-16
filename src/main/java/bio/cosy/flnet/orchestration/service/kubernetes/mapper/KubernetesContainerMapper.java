@@ -1,6 +1,6 @@
 package bio.cosy.flnet.orchestration.service.kubernetes.mapper;
 
-import bio.cosy.featurecloud.orchestration.api.orchestration.container.dto.*;
+import bio.cosy.flnet.orchestration.api.orchestration.container.dto.*;
 import bio.cosy.flnet.orchestration.api.orchestration.container.dto.*;
 import bio.cosy.flnet.orchestration.api.orchestration.container.dto.ContainerState;
 import bio.cosy.flnet.orchestration.helper.QuarkusMappingConfig;
@@ -21,7 +21,7 @@ import java.util.stream.Stream;
 @Mapper(config = QuarkusMappingConfig.class, nullValueCheckStrategy = NullValueCheckStrategy.ALWAYS)
 public interface KubernetesContainerMapper {
 
-    String CONTAINER_NAME_KEY = "featurecloud.container.name";
+    String CONTAINER_NAME_KEY = "flnet.container.name";
 
     // the kubelet retries these forever, the app never starts
     Set<String> START_FAILURES = Set.of("ErrImagePull", "ImagePullBackOff", "InvalidImageName", "ErrImageNeverPull",

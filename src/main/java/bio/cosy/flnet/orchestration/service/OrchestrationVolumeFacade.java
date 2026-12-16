@@ -36,9 +36,9 @@ public class OrchestrationVolumeFacade extends RuntimeFacade<OrchestrationVolume
     ContainerRunVolumeAO containerRunVolumeAO;
 
     public List<VolumeDTO> listVolumes() {
-        Log.info("Listing all FeatureCloud volumes");
+        Log.info("Listing all FL-Net volumes");
         List<VolumeDTO> volumes = runtime.findVolumes(LabelsHelper.createLabels(), false);
-        Log.infof("Found %d FeatureCloud volumes", volumes.size());
+        Log.infof("Found %d FL-Net volumes", volumes.size());
         return volumes;
     }
 
@@ -86,7 +86,7 @@ public class OrchestrationVolumeFacade extends RuntimeFacade<OrchestrationVolume
     }
 
     public void removeAllVolumes() {
-        Log.info("Removing all FeatureCloud volumes");
+        Log.info("Removing all FL-Net volumes");
         List<VolumeDTO> volumes = listVolumes();
         for (VolumeDTO volume : volumes) {
             removeVolume(volume.getName());
@@ -102,7 +102,7 @@ public class OrchestrationVolumeFacade extends RuntimeFacade<OrchestrationVolume
     public VolumeDTO createVolume(Long workflowId, VolumeType dockerVolumeType, String name) {
         Log.infof("Creating new %s volume '%s' for workflow: %d", dockerVolumeType, name, workflowId);
         Map<String, String> labels = LabelsHelper.createLabelsWorkflow(workflowId);
-        labels.put(ContainerLabels.FEATURE_CLOUD_VOLUME_TYPE.toString(), dockerVolumeType.toString());
+        labels.put(ContainerLabels.FL_NET_VOLUME_TYPE.toString(), dockerVolumeType.toString());
         return createVolume(name, labels);
     }
 

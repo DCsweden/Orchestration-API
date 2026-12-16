@@ -7,12 +7,12 @@ import java.util.List;
 import java.util.Map;
 
 public class LabelsHelper {
-    public static final String DOCKER_FEATURE_CLOUD_VERSION = "v1";
+    public static final String LABELS_VERSION = "v1";
     public static final String PIPELINE_VERSION = "v1";
 
     public static Map<String, String> createLabels() {
         Map<String, String> maps = new HashMap<>();
-        maps.put(ContainerLabels.FEATURE_CLOUD_VERSION.toString(), DOCKER_FEATURE_CLOUD_VERSION);
+        maps.put(ContainerLabels.FL_NET_VERSION.toString(), LABELS_VERSION);
         maps.put(ContainerLabels.SYSTEM_NAME.toString(), NamingService.getSystemName());
         return maps;
     }
@@ -28,40 +28,40 @@ public class LabelsHelper {
 
     public static Map<String, String> createGroupLabels(Long id, Long groupId) {
         Map<String, String> maps = createLabels();
-        maps.put(ContainerLabels.FEATURE_CLOUD_APP_ID.toString(), id.toString());
-        maps.put(ContainerLabels.FEATURE_CLOUD_GROUP_ID.toString(), groupId.toString());
+        maps.put(ContainerLabels.FL_NET_APP_ID.toString(), id.toString());
+        maps.put(ContainerLabels.FL_NET_GROUP_ID.toString(), groupId.toString());
         return maps;
     }
 
     public static Map<String, String> createLabelsForStepSearch(String step) {
         Map<String, String> maps = createLabels();
-        maps.put(ContainerLabels.FEATURE_CLOUD_WORKFLOW_STEP.toString(), step);
+        maps.put(ContainerLabels.FL_NET_WORKFLOW_STEP.toString(), step);
         return maps;
     }
 
 
     public static Map<String, String> createLabelsForWorkflowNode(Long workflowId, Long workflowNodeId) {
         Map<String, String> maps = createLabelsWorkflow(workflowId);
-        maps.put(ContainerLabels.FEATURE_CLOUD_WORKFLOW_NODE.toString(), workflowNodeId.toString());
+        maps.put(ContainerLabels.FL_NET_WORKFLOW_NODE.toString(), workflowNodeId.toString());
         return maps;
     }
 
     public static Map<String, String> createLabelsForWorkflowNode(Long workflowNodeId) {
         Map<String, String> maps = createLabels();
-        maps.put(ContainerLabels.FEATURE_CLOUD_WORKFLOW_NODE.toString(), workflowNodeId.toString());
+        maps.put(ContainerLabels.FL_NET_WORKFLOW_NODE.toString(), workflowNodeId.toString());
         return maps;
     }
 
     public static Map<String, String> createLabelsForPipeline(Long pipelineId) {
         Map<String, String> maps = createLabels();
-        maps.put(ContainerLabels.FEATURE_CLOUD_PIPELINE.toString(), pipelineId.toString());
-        maps.put(ContainerLabels.FEATURE_CLOUD_PIPELINE_VERSION.toString(), PIPELINE_VERSION);
+        maps.put(ContainerLabels.FL_NET_PIPELINE.toString(), pipelineId.toString());
+        maps.put(ContainerLabels.FL_NET_PIPELINE_VERSION.toString(), PIPELINE_VERSION);
         return maps;
     }
 
     public static Map<String, String> createLabelsWorkflow(Long workflowId) {
         Map<String, String> maps = createLabels();
-        maps.put(ContainerLabels.FEATURE_CLOUD_WORKFLOW_ID.toString(), workflowId.toString());
+        maps.put(ContainerLabels.FL_NET_WORKFLOW_ID.toString(), workflowId.toString());
         return maps;
     }
 

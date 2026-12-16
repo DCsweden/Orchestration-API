@@ -185,7 +185,7 @@ public class DockerAppService implements OrchestrationAppService {
         dto.getEnvironments().stream()
                 .filter(env -> env.startsWith(APP_ID_ENV))
                 .findFirst()
-                .ifPresent(env -> labels.put(ContainerLabels.FEATURE_CLOUD_WORKFLOW_STEP.toString(), env.substring(APP_ID_ENV.length())));
+                .ifPresent(env -> labels.put(ContainerLabels.FL_NET_WORKFLOW_STEP.toString(), env.substring(APP_ID_ENV.length())));
 
         return createAndStart(dto.getAppImage(), dto.getContainerName(), labels, dto.getEnvironments(), hostConfig);
     }

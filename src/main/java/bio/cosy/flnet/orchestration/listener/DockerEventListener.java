@@ -95,7 +95,7 @@ public class DockerEventListener {
             Map<String, String> attributes = event.getActor().getAttributes() == null
                     ? Map.of() : event.getActor().getAttributes();
             containerLifecycleBO.finish(id, exitCodeOf(attributes),
-                    PIPELINE_VERSION.equals(attributes.get(ContainerLabels.FEATURE_CLOUD_PIPELINE_VERSION.toString())));
+                    PIPELINE_VERSION.equals(attributes.get(ContainerLabels.FL_NET_PIPELINE_VERSION.toString())));
         } catch (Exception e) {
             Log.errorf(e, "Handling Docker event %s of container %s failed", event.getAction(), id);
         }

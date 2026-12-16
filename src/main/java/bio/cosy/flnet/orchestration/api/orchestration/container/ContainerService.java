@@ -106,9 +106,9 @@ public interface ContainerService {
 
     @GET
     @Path("fc")
-    @Operation(summary = "List all FeatureCloud containers")
-    @APIResponse(responseCode = "200", description = "List of FeatureCloud containers")
-    List<ContainerDTO> listFeatureCloud();
+    @Operation(summary = "List all FL-Net containers")
+    @APIResponse(responseCode = "200", description = "List of FL-Net containers")
+    List<ContainerDTO> listFlnet();
 
     @DELETE
     @Path("fc")

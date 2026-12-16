@@ -108,7 +108,7 @@ public class KubernetesAppService implements OrchestrationAppService {
         dto.getEnvironments().stream()
                 .filter(env -> env.startsWith(APP_ID_ENV))
                 .findFirst()
-                .ifPresent(env -> labels.put(ContainerLabels.FEATURE_CLOUD_WORKFLOW_STEP.toString(), env.substring(APP_ID_ENV.length())));
+                .ifPresent(env -> labels.put(ContainerLabels.FL_NET_WORKFLOW_STEP.toString(), env.substring(APP_ID_ENV.length())));
 
         // TRE only: pods are not re-created, so the flnet-db alias of the external source is set now
         List<HostAlias> hostAliases = RegexHelper.hostOfEndpoint(dto.getExternalSource())

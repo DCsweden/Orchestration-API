@@ -149,7 +149,7 @@ public class ContainerServiceTest {
                 .then()
                 .statusCode(200)
                 .extract().jsonPath().getList(
-                        "findAll { it.labels['featurecloud.app.id'] == '1' && it.labels['featurecloud.group.id'] == '1' }.id");
+                        "findAll { it.labels['flnet.app.id'] == '1' && it.labels['flnet.group.id'] == '1' }.id");
         Assertions.assertFalse(ids.isEmpty(), "The started container should still exist");
 
         // Delete them all

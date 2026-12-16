@@ -1,6 +1,6 @@
 package bio.cosy.flnet.orchestration.service.docker.mapper;
 
-import bio.cosy.featurecloud.orchestration.api.orchestration.container.dto.*;
+import bio.cosy.flnet.orchestration.api.orchestration.container.dto.*;
 import bio.cosy.flnet.orchestration.api.orchestration.container.dto.*;
 import bio.cosy.flnet.orchestration.helper.QuarkusMappingConfig;
 import com.github.dockerjava.api.command.CreateContainerResponse;

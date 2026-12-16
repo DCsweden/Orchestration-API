@@ -32,7 +32,7 @@ import java.util.Set;
 public class KubernetesNetworkService implements OrchestrationNetworkService {
 
     static final String ISOLATION_POLICY = "fl-isolation";
-    static final String POD_LABEL = "featurecloud.pod";
+    static final String POD_LABEL = "flnet.pod";
     // CoreDNS on k3s, EKS, GKE and AKS
     static final Map<String, String> DNS_NAMESPACE = Map.of("kubernetes.io/metadata.name", "kube-system");
     static final Map<String, String> DNS_PODS = Map.of("k8s-app", "kube-dns");

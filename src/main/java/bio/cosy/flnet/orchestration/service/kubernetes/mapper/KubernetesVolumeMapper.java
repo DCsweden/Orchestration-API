@@ -16,7 +16,7 @@ import java.util.Map;
 @Mapper(config = QuarkusMappingConfig.class, nullValueCheckStrategy = NullValueCheckStrategy.ALWAYS)
 public interface KubernetesVolumeMapper {
 
-    String VOLUME_NAME_KEY = "featurecloud.volume.name";
+    String VOLUME_NAME_KEY = "flnet.volume.name";
 
     @Mapping(target = "name", source = "metadata", qualifiedByName = "nameOf")
     @Mapping(target = "labels", source = "metadata.labels")

@@ -6,7 +6,7 @@ into this project.
 
 ## Purpose
 
-This folder contains Docker client code that enables container orchestration functionality within the FeatureCloud
+This folder contains Docker client code that enables container orchestration functionality within the FL-Net
 platform. It provides the necessary integration to manage Docker containers, including:
 
 - Starting and stopping containers

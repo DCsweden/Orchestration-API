@@ -170,7 +170,7 @@ public class ContainerServiceImpl implements ContainerService {
     }
 
     @Override
-    public List<ContainerDTO> listFeatureCloud() {
+    public List<ContainerDTO> listFlnet() {
         return orchestrationAppFacade.listOwned();
     }
 

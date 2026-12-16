@@ -133,7 +133,7 @@ class KubernetesAppServiceTest {
 
         ContainerDTO started = service.startApplication(node, node.getInputVolumeName(), node.getOutputVolumeName());
 
-        assertEquals("42", started.getLabels().get(ContainerLabels.FEATURE_CLOUD_WORKFLOW_STEP.toString()));
+        assertEquals("42", started.getLabels().get(ContainerLabels.FL_NET_WORKFLOW_STEP.toString()));
         assertEquals(List.of("testsys-1-fc-w12-n3-volume-input", "testsys-1-fc-w12-n3-volume-output"),
                 started.getMounts().stream().map(mount -> mount.getName()).toList());
         assertEquals(List.of("/mnt/input", "/mnt/output"),

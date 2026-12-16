@@ -161,7 +161,7 @@ public class WorkflowIntegrationTest {
                 .when().get("/container/running")
                 .then()
                 .statusCode(200)
-                .body("findAll { it.labels['featurecloud.workflow.id'] == '" + WORKFLOW_ID + "' }.size()", equalTo(0));
+                .body("findAll { it.labels['flnet.workflow.id'] == '" + WORKFLOW_ID + "' }.size()", equalTo(0));
         Assertions.assertTrue(workflowVolumes(WORKFLOW_ID).isEmpty(), "Workflow cleanup should remove its volumes");
     }
 

@@ -55,7 +55,7 @@ public class NetworkKubernetesTest {
         HostAlias database = new HostAliasBuilder().withIp(databaseIp).withHostnames("flnet-db").build();
         // set on creation by the app service
         Map<String, String> appLabels = new HashMap<>(LabelsHelper.createLabels());
-        appLabels.put("featurecloud.pod", "fl-app-run");
+        appLabels.put("flnet.pod", "fl-app-run");
         String appIp = startServer(app, appLabels, false, List.of(database)).getStatus().getPodIP();
 
         // without policies everything is reachable; other tests on this cluster may have isolated it already
