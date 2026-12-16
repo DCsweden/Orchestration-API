@@ -52,7 +52,8 @@ Each run gets a NetworkPolicy that selects only its own Pod and allows:
 
 - ingress from, and egress to, the learning API (`container.network.learning`);
 - for federated learning, the same for the controller (`container.network.controller`);
-- DNS;
+- DNS, to the cluster DNS pods only (`orch.kubernetes.dns.*`; port 53 to any
+  target would let a run send data to any DNS server);
 - with internet access: all IPv4 addresses outside `orch.kubernetes.internal-cidrs`
   and, always, outside `169.254.0.0/16`, so a tool can't reach the cloud instance
   metadata service and its node credentials (internal CIDRs unset: other
@@ -60,6 +61,22 @@ Each run gets a NetworkPolicy that selects only its own Pod and allows:
   as a list of positive CIDR blocks, not `0.0.0.0/0` with `except`: the EKS
   VPC CNI lets an `except` override the run's other allow rules, which cut
   internet-enabled runs off from the learning API.
+
+A CNI applies a policy to a Pod only once the Pod has its IP, so a new Pod
+can reach everything for a moment (seen on k3s and EKS's VPC CNI). Each run
+therefore gets an init container, `wait-for-isolation`, which shares the
+Pod's network and lets the tool start only once the learning API is reachable
+and orch-api itself is not. A run with internet access but no
+`orch.kubernetes.internal-cidrs` may reach orch-api by design, so it only waits
+for the learning API. If the isolation isn't confirmed within
+`orch.kubernetes.isolation-check.timeout-seconds`, the run fails, and the
+failure names the init container's reason.
+
+`orch.kubernetes.internal-cidrs` has to cover the node network as well as the
+pod and service ranges. The Kubernetes API's Service forwards to the API
+servers' own addresses, so an internet-enabled run reaches the API whenever
+those lie outside the internal CIDRs (on k3s the API is the node's address; on
+EKS, AKS and GKE the private endpoint lies in the VPC or VNet range).
 
 The Job is created suspended and only released once its Service and
 NetworkPolicy exist. If either can't be created, the Job is deleted and the
