@@ -53,10 +53,13 @@ Each run gets a NetworkPolicy that selects only its own Pod and allows:
 - ingress from, and egress to, the learning API (`container.network.learning`);
 - for federated learning, the same for the controller (`container.network.controller`);
 - DNS;
-- with internet access: `0.0.0.0/0` except `orch.kubernetes.internal-cidrs`
-  and, always, `169.254.0.0/16`, so a tool can't reach the cloud instance
+- with internet access: all IPv4 addresses outside `orch.kubernetes.internal-cidrs`
+  and, always, outside `169.254.0.0/16`, so a tool can't reach the cloud instance
   metadata service and its node credentials (internal CIDRs unset: other
-  pods may be reachable too, with a warning).
+  pods may be reachable too, with a warning). The allowed space is written
+  as a list of positive CIDR blocks, not `0.0.0.0/0` with `except`: the EKS
+  VPC CNI lets an `except` override the run's other allow rules, which cut
+  internet-enabled runs off from the learning API.
 
 The Job is created suspended and only released once its Service and
 NetworkPolicy exist. If either can't be created, the Job is deleted and the

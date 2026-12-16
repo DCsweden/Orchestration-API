@@ -197,7 +197,7 @@ class KubernetesExecutionServiceTest {
     void internetAccessNeverReachesTheCloudMetadataService() {
         prepareForStart(Optional.of(List.of("10.0.0.0/8")));
         var run = service.startApplication(app(true));
-        assertEquals(List.of("169.254.0.0/16", "10.0.0.0/8"), internetExcept(run.id()));
+        assertEquals(PublicCidrs.excluding(List.of("169.254.0.0/16", "10.0.0.0/8")), internetBlocks(run.id()));
 
         client.batch().v1().jobs().inNamespace(NS).withName(run.id()).delete();
         client.network().v1().networkPolicies().inNamespace(NS).withName(run.id()).delete();
@@ -205,7 +205,22 @@ class KubernetesExecutionServiceTest {
 
         prepareForStart(Optional.empty());
         var unconfigured = service.startApplication(app(true));
-        assertEquals(List.of("169.254.0.0/16"), internetExcept(unconfigured.id()));
+        List<String> blocks = internetBlocks(unconfigured.id());
+        assertEquals(PublicCidrs.excluding(List.of("169.254.0.0/16")), blocks);
+        assertTrue(blocks.contains("169.255.0.0/16") && !blocks.contains("0.0.0.0/0"));
+    }
+
+    // The EKS VPC CNI lets an ipBlock's except override other allow rules,
+    // which cut internet-enabled runs off from local-learning-api.
+    @Test
+    void internetAccessUsesNoExcept() {
+        prepareForStart(Optional.of(List.of("10.50.0.0/16", "172.20.0.0/16")));
+        var run = service.startApplication(app(true));
+        var policy = client.network().v1().networkPolicies().inNamespace(NS).withName(run.id()).get();
+        assertTrue(policy.getSpec().getEgress().stream()
+                .flatMap(rule -> rule.getTo() == null ? java.util.stream.Stream.empty() : rule.getTo().stream())
+                .filter(peer -> peer.getIpBlock() != null)
+                .allMatch(peer -> peer.getIpBlock().getExcept() == null || peer.getIpBlock().getExcept().isEmpty()));
     }
 
     @Test
@@ -237,12 +252,13 @@ class KubernetesExecutionServiceTest {
         setSystemName(SYSTEM);
     }
 
-    private List<String> internetExcept(String policyName) {
+    private List<String> internetBlocks(String policyName) {
         var policy = client.network().v1().networkPolicies().inNamespace(NS).withName(policyName).get();
         return policy.getSpec().getEgress().stream()
                 .flatMap(rule -> rule.getTo() == null ? java.util.stream.Stream.empty() : rule.getTo().stream())
                 .filter(peer -> peer.getIpBlock() != null)
-                .findFirst().orElseThrow().getIpBlock().getExcept();
+                .map(peer -> peer.getIpBlock().getCidr())
+                .toList();
     }
 
     private void prepareForStart(Optional<List<String>> internalCidrs) {

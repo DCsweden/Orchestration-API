@@ -456,19 +456,21 @@ public class KubernetesExecutionService implements AppExecutionService {
             // The cloud instance metadata service (169.254.169.254 on AKS, GKE
             // and EKS) is outside the pod, service and node ranges but hands
             // out node credentials, so it is always excluded.
-            List<String> except = new ArrayList<>(List.of(LINK_LOCAL_CIDR));
+            List<String> excluded = new ArrayList<>(List.of(LINK_LOCAL_CIDR));
             if (internalCidrs.isPresent() && !internalCidrs.get().isEmpty()) {
-                except.addAll(internalCidrs.get());
+                excluded.addAll(internalCidrs.get());
             } else {
                 Log.warnf("[k8s] Job %s needs internet access but orch.kubernetes.internal-cidrs isn't configured — it may reach other pods/services as well as the internet (but not the cloud metadata service; ingress into it is still limited to its peers).",
                         job.getMetadata().getName());
             }
-            var ipBlock = new IPBlockBuilder()
-                    .withCidr("0.0.0.0/0")
-                    .withExcept(except)
-                    .build();
+            // Positive blocks rather than 0.0.0.0/0 with except: see PublicCidrs.
+            List<NetworkPolicyPeer> internet = PublicCidrs.excluding(excluded).stream()
+                    .map(cidr -> new NetworkPolicyPeerBuilder()
+                            .withIpBlock(new IPBlockBuilder().withCidr(cidr).build())
+                            .build())
+                    .toList();
             egress.add(new NetworkPolicyEgressRuleBuilder()
-                    .addNewTo().withIpBlock(ipBlock).endTo()
+                    .withTo(internet)
                     .build());
         }
 
